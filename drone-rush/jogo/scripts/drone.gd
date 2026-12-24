@@ -8,7 +8,7 @@ const V_LIVRE := 16.0
 const V_TREINO := 9.0
 const V_PRECISAO := 4.0
 const TETO := 96.0
-const LIMITES: Array[Rect2] = [Rect2(-150, -430, 300, 580), Rect2(110, -430, 312, 262), Rect2(-424, -122, 284, 238)] ## Vila e Festival; estrada e Distrito Neon; Vale dos Trilhos (x, z)
+const LIMITES: Array[Rect2] = [Rect2(-150, -430, 300, 580), Rect2(110, -430, 312, 262), Rect2(-424, -122, 284, 238), Rect2(44, 90, 388, 352)] ## Vila e Festival; estrada e Distrito Neon; Vale dos Trilhos (x, z)
 
 var vmax := V_LIVRE
 var ativo := false

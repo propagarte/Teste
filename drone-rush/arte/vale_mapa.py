@@ -1,5 +1,5 @@
 """Planta do Vale dos Trilhos: chão, trilhos, casas, árvores, gente, luz do chão, capim e percurso.
-Saídas: modelos/vale_chao.glb, vale_via.glb, vale.json, vale_capim.bin e texturas vale_{mapa,luz}.webp e mapa_geral.webp (depois de mundo.py). Coordenadas do Godot.
+Saídas: modelos/vale_chao.glb, vale_via.glb, vale.json, vale_capim.bin e texturas vale_{mapa,luz}.webp. Coordenadas do Godot.
 Uso: python vale_mapa.py [--so-mapa] [--mapa arquivo.png]"""
 import sys
 from relevo import *
@@ -398,17 +398,7 @@ for a in arv:
         s_ = np.s_[max(i - r, 0):i + r + 1, max(j - r, 0):j + r + 1]
         d_ = (xx ** 2 + yy ** 2 <= r * r)[max(r - i, 0):, max(r - j, 0):][:mm[s_].shape[0], :mm[s_].shape[1]]
         mm[s_][d_] = (.08, .21, .16) if "arauc" in a[0] else (.10, .25, .15) if a[0] != "ipe" else (.60, .48, .12)
-# um mapa só para o painel de voo e para a tela Mapa: Vila, Festival e Neon (de mundo.py) à direita, o Vale e a serra à esquerda
-geral = Image.new("RGB", (1920, 1280))
-ex, ez = np.meshgrid(-480 + (np.arange(320) + .5), -480 + (np.arange(280) + .5))
-h0 = altura(ex, ez)
-a0, a1 = np.gradient(h0)
-ser = np.clip(v[0] * (1 + np.clip((a0 + a1) * .30, -.35, .45))[..., None], 0, 1)
-ser[h0 < AGUA_Y] = (.07, .20, .30)
-geral.paste(Image.fromarray((ser * 255).astype("uint8")).resize((640, 560), Image.BICUBIC), (0, 0))
-geral.paste(Image.fromarray((np.clip(mm, 0, 1) * 255).astype("uint8")).resize((W // 2, H // 2), Image.LANCZOS), (0, 560))
-geral.paste(Image.open(f"{TEX}/minimapa.webp").convert("RGB"), (640, 0))
-geral.save(f"{TEX}/mapa_geral.webp", quality=88, method=6)
+Image.fromarray((np.clip(mm, 0, 1) * 255).astype("uint8")).resize((W // 2, H // 2), Image.LANCZOS).save(f"{AQUI}/mapas/vale.webp", quality=92, method=6)
 if "--mapa" in sys.argv:
     b = mm.copy()
     for g in gente:

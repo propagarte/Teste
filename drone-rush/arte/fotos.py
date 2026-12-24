@@ -41,8 +41,11 @@ MATERIAIS = {
     "telha_barro": ("clay_roof_tiles", (112, 62, 38), 0, .9, 1.0),
     "tabua_velha": ("weathered_planks", (104, 90, 76), 0, 1.0, 1.0),
     "zinco_velho": ("worn_corrugated_iron", (112, 108, 104), 0, 1.0, .9),
+    # Porto Azul
+    "cais": ("concrete_floor_worn_001", (142, 138, 129), 0, 1.0, 1.0),
+    "chapa_navio": ("blue_metal_plate", (168, 168, 168), 0, .85, 1.0),
 }
-CHAO = ["grama", "pedra_rua", "laje_pedra", "terra", "areia"]
+CHAO = ["grama", "pedra_rua", "laje_pedra", "terra", "areia", "cais", "asfalto_gasto"]  # as duas últimas só no Porto Azul
 
 
 def pega(u):
@@ -111,7 +114,7 @@ def converte(pasta, nome):
 
 
 def chao(pasta):
-    """Empilha as cinco camadas do chão para virar um array de texturas no motor."""
+    """Empilha as camadas do chão para virar um array de texturas no motor."""
     for t, q in (("cor", 90), ("normal", 92), ("orm", 88)):
         fila = [np.asarray(Image.open(f"{pasta}/{n}_{t}.webp").convert("RGB")) for n in CHAO]
         Image.fromarray(np.vstack(fila)).save(f"{pasta}/chao_{t}.webp", quality=q, method=6)
@@ -125,6 +128,6 @@ if __name__ == "__main__":
             print("ok", r, flush=True)
     if set(sel) & set(CHAO):
         chao(pasta)
-        for n in ("grama", "terra", "areia"):  # só entram no jogo pelo array do chão
+        for n in ("grama", "terra", "areia", "cais"):  # só entram no jogo pelo array do chão
             for t in ("cor", "normal", "orm"):
                 os.remove(f"{pasta}/{n}_{t}.webp")

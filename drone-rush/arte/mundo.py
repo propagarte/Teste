@@ -133,6 +133,15 @@ laje = laje * (1 - pedra)
 terra = terra * (1 - np.maximum(pedra, laje))
 areia = areia * (1 - np.maximum(pedra, laje))
 terra = terra * (1 - areia)
+base_rua = (pedra < .5) & (laje < .5)  # as árvores já plantadas não mudam de lugar por causa da estrada nova
+for (a, _), (b, _) in zip(ESTRADA_P, ESTRADA_P[1:]):  # estrada para o Porto Azul
+    r = segmento(a, b)
+    novo = suave(3.62, 3.38, r + borda * .35)
+    beira = suave(5.75, 5.55, r + borda * .12) * suave(98, 100, gz) * suave(118, 114, gz)
+    laje = np.maximum(laje * (1 - novo), beira * (1 - np.maximum(novo, pedra)))
+    pedra = np.maximum(pedra, novo)
+    terra *= 1 - np.maximum(novo, beira)
+    terra = np.maximum(terra, suave(5.2, 3.6, r + borda * 1.4) * .8 * (1 - np.maximum(pedra, laje)) * (gz > 114))
 mapa = np.dstack([pedra, laje, terra, areia])
 Image.fromarray((np.clip(mapa, 0, 1) * 255 + .5).astype("uint8"), "RGBA").save(f"{TEX}/chao_mapa.webp", lossless=True, exact=True, method=6)
 
@@ -164,7 +173,7 @@ for x in range(-96, 97, 12):  # beira do cais
 for x in (-96, -88, 90, 96, 78):
     planta("ipe", x, 6 + rng.uniform(-8, 8), rng.uniform(.9, 1.1))
 
-dist_rua = ndi.distance_transform_edt((pedra < .5) & (laje < .5)) / PX
+dist_rua = ndi.distance_transform_edt(base_rua) / PX
 ocupado = [(a[1], a[3]) for a in arv]
 
 
@@ -197,7 +206,7 @@ for _ in range(60000):  # mata nas encostas e bordas do festival
     if not (fora > 0 or fest_borda):
         continue
     mm, ww = rio(x)
-    if abs(z - mm) < ww + 8 or altura(x, z) < .1 and fora > 6:
+    if abs(z - mm) < ww + 8 or altura(x, z, False) < .1 and fora > 6:
         continue
     if any((x - a) ** 2 + (z - b) ** 2 < 4.6 ** 2 for a, b in ocupado[-260:]) or not livre(x, z, 4, 3, 0):
         continue
@@ -227,12 +236,16 @@ for _ in range(9000):
     x, z = R * math.cos(a) * .95, -160 + R * math.sin(a) * 1.35
     if X0 < x < VILA_X and Z0 < z < Z1 or 98 < x < 640 and -600 < z < -118 or VALE[0] < x < X0 and VALE[1] < z < VALE[1] + VALE[3]:
         continue
-    y = float(altura(x, z))
-    if y < 1.2:
+    if float(altura(x, z, False)) < 1.2:
         continue
+    y = float(altura(x, z))
     longe.append([int(rng.integers(0, 4)), round(x, 1), round(y - .4, 1), round(z, 1), round(rng.uniform(1.0, 1.9), 2)])
     if len(longe) >= 5200:
         break
+# Porto Azul: fora do caminho da estrada, da praia e do mar; lá quem planta é porto_mapa.py
+na_estrada = lambda x, z: min(float(trecho(x, z, a, b)[0]) for (a, _), (b, _) in zip(ESTRADA_P, ESTRADA_P[1:])) < 7.5
+arv = [a for a in arv if not (a[1] > 80 and a[3] > 90 and na_estrada(a[1], a[3]))]
+longe = [a for a in longe if not (a[3] > 150 and (PORTO[0] < a[1] < PORTO[0] + PORTO[2] and PORTO[1] < a[3] < PORTO[1] + PORTO[3] or a[2] < 1.0 or costa(a[1]) - a[3] < 34))]
 
 # ---------------------------------------------------------------- mobiliário urbano
 postes = []
@@ -381,9 +394,11 @@ BL = 16
 coberto = np.maximum.reduce([pedra, laje, areia * .9, terra * 1.05])
 blocos, dados = [], bytearray()
 total = 0
-for bz in range(int(Z0) + 16, int(Z1) - 16, BL):
+for bz in range(int(Z0) + 16, int(Z1), BL):
     for bx in range(int(X0) + 16, int(X1) - 16, BL):
-        if bx >= VILA_X - 16 and (bz > -140 or max(abs(bx + 8 - NEON[0]), abs(bz + 8 - NEON[1])) < NEON[2] - 6 or bx > 424):
+        if bz >= Z1 - 16 and not 48 <= bx < 176:  # a última faixa só em volta da estrada do Porto
+            continue
+        if bx >= VILA_X - 16 and bz < Z1 - 16 and (bz > -140 or max(abs(bx + 8 - NEON[0]), abs(bz + 8 - NEON[1])) < NEON[2] - 6 or bx > 424):
             continue
         dens = 4.2 if (abs(bx + 8) < 116 and bz > -140) else 2.6
         k = int(BL * BL * dens)
@@ -410,7 +425,7 @@ ARCOS = [[0, 5.0, 8, 1.9], [0, 8.5, -19, 1.9], [-33, 7.5, -44, 1.9],
          [-33, 8.5, -86, 1.9], [-23.5, 5.0, -139, 1.9], [0, 0.35, -152, 1.55], [26, 4.5, -148, 1.9], [33, 13.0, -109, 1.9],
          [33, 5.5, -64, 1.9], [38.5, 13.5, -16, 1.9], [40, 19.0, 15, 1.9], [31, 12.0, 40, 1.9], [0, 7.0, 34, 1.9], [-20, 5.5, 13, 1.9]]
 
-mundo = {"limites": [[-150, -430, 300, 580], [110, -430, 312, 262], [-424, -122, 284, 238]], "teto": 96, "agua": AGUA_Y, "area": [X0, Z0, X1 - X0, Z1 - Z0], "decolagem": [0, 5, 23, 0], "festival_decolagem": [0, 6, -238, 0],
+mundo = {"limites": [[-150, -430, 300, 580], [110, -430, 312, 262], [-424, -122, 284, 238], [44, 90, 388, 352]], "teto": 96, "agua": AGUA_Y, "area": [X0, Z0, X1 - X0, Z1 - Z0], "decolagem": [0, 5, 23, 0], "festival_decolagem": [0, 6, -238, 0],
          "casas": casas, "objetos": objetos, "arvores": arv, "longe": longe, "postes": postes, "bancos": bancos, "barcos": barcos, "varais": varais, "festival": FEST,
          "gente": gente, "passeio": passeio, "caminhos": caminhos, "capim": {"bloco": BL, "blocos": blocos}, "arcos": ARCOS}
 json.dump(mundo, open(f"{SAIDA}/mundo.json", "w"), separators=(",", ":"), default=float)
@@ -441,7 +456,7 @@ for a in arv:
 for x, z, w, h in ((0, -352, 34, 16), (64, -300, 26, 5), *[(b[0], b[2], 4, 4) for b in FEST["barracas"]]):
     mm[(np.abs(gx - x) < w / 2) & (np.abs(gz - z) < h / 2)] = (.85, .30, .55)
 mm[(np.abs(gx) < 3.7) & (np.abs(gz + 152) < 20)] = (.55, .53, .48)
-Image.fromarray((np.clip(mm, 0, 1) * 255).astype("uint8")).resize((W // 2, H // 2), Image.LANCZOS).save(f"{TEX}/minimapa.webp", quality=88, method=6)
+Image.fromarray((np.clip(mm, 0, 1) * 255).astype("uint8")).resize((W // 2, H // 2), Image.LANCZOS).save(f"{AQUI}/mapas/vila.webp", quality=92, method=6)
 
 if "--mapa" in sys.argv:
     v = np.array([(.33, .42, .16), (.42, .41, .40), (.62, .59, .53), (.48, .36, .24), (.70, .62, .46)])
@@ -471,8 +486,8 @@ for i, zz in enumerate(np.arange(Z0, Z1, T)):
     for j, xx in enumerate(np.arange(X0, X1, T)):
         obs.append(grade_terreno(f"chao_{i}_{j}", np.linspace(xx, xx + T, 41), np.linspace(zz, zz + T, 41)))
 L = 1900
-xs, zs = linhas(-L, L, VALE[0] + 8 - 22 * 6, X1 - 8 + 22 * 6), linhas(-L - 160, L - 160, Z0 + 8 - 22 * 6, Z1 - 8 + 22 * 5)
-obs.append(grade_terreno("serra_0", xs, zs, [(X0 + 8, X1 - 8, Z0 + 8, Z1 - 8), (VALE[0] + 8, X0 + 20, VALE[1] + 8, VALE[1] + VALE[3] - 8)], .9))
+xs, zs = linhas(-L, L, VALE[0] + 8 - 22 * 6, X1 - 8 + 22 * 12), linhas(-L - 160, L - 160, Z0 + 8 - 22 * 6, PORTO[1] + PORTO[3] + 22 * 4)
+obs.append(grade_terreno("serra_0", xs, zs, [(X0 + 8, X1 - 8, Z0 + 8, Z1 - 8), (VALE[0] + 8, X0 + 20, VALE[1] + 8, VALE[1] + VALE[3] - 8), (PORTO[0] + 8, PORTO[0] + PORTO[2] - 6, Z1 - 20, PORTO[1] + PORTO[3] - 8)], .9))
 m = Malha("terreno")
 bpy.ops.object.select_all(action="DESELECT")
 for o in obs:
