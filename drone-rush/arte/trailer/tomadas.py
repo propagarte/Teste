@@ -85,7 +85,7 @@ def anima_porto(t, T):
     T["drone"].pos(C.atitude(p, -28, -14, 10 * math.sin(t * 1.6 + 1)), t, 5200)
 
 
-T["porto"] = dict(dur=132, passo=6, monta=monta_porto, cam=cam_porto, anima=anima_porto)
+T["porto"] = dict(dur=132, passos=[(24, 3), (48, 2), (120, 6)], monta=monta_porto, cam=cam_porto, anima=anima_porto)
 
 
 # ------------------------------------------------------------------ VALE DOS TRILHOS: o trem a vapor no viaduto

@@ -103,15 +103,16 @@ def main():
     sai = f"{R.DADOS}/base" + ("_previa" if tomada.PREVIA else ""); os.makedirs(sai, exist_ok=True); L = R.LADO; h = L * 1080 // 1920; canos = {}
     for k, w, a, cinza in (("h", L, h, 0), ("v", h, L, 0), ("hm", L, h, 1), ("vm", h, L, 1)):
         canos[k] = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray" if cinza else "rgb48le", "-s", f"{w}x{a}", "-r", str(F), "-i", "-", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "12" if cinza else "8", "-pix_fmt", "yuv420p" if cinza else "yuv444p10le", f"{sai}/{nome}_{k}.tmp.mkv"], stdin=subprocess.PIPE)
-    t0 = time.time()
+    t0 = time.time(); vaos = []
     for n in range(T.T["dur"]):
-        o, fr, f = T.quadro(n); m = (fr * 255).astype("u1")
+        o, fr, f = T.quadro(n); vaos.append((f, n)); m = (fr * 255).astype("u1")
         for k, x in zip(("h", "v", "hm", "vm"), R.recorta(o) + R.recorta(m)):
             canos[k].stdin.write(np.ascontiguousarray(x).tobytes())
         if n % 24 == 0:
             print(f"{nome} {n} {(time.time() - t0) / (n + 1):.2f} s/quadro", flush=True)
     for k, p in canos.items():
         p.stdin.close(); assert p.wait() == 0; os.replace(f"{sai}/{nome}_{k}.tmp.mkv", f"{sai}/{nome}_{k}.mkv")
+    print(nome, "maiores vãos (pontos, quadro):", sorted(vaos)[:-7:-1], flush=True)
     print(nome, "pronta", T.T["dur"], "quadros", "%.0f s" % (time.time() - t0), flush=True)
 
 

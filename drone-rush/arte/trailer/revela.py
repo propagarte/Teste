@@ -1,7 +1,7 @@
 """Dos quadros-chave aos quadros finais: movimento, obturador, foco, névoa, brilho e revelação."""
 import ctypes, json, math, os, sys
 import numpy as np
-from scipy.ndimage import binary_dilation, gaussian_filter, zoom
+from scipy.ndimage import binary_dilation, gaussian_filter, zoom, distance_transform_edt
 
 DADOS = os.environ.get("TRAILER_DADOS", os.path.expanduser("~/.cache/drone-rush-trailer"))
 Q = ctypes.CDLL(f"{DADOS}/quadro.so")
@@ -104,6 +104,9 @@ def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5, fundo=None, reserva=()):
             v = gaussian_filter(ac[..., c] / sub * p, 2.2, truncate=3); ac[y, x, c] += (sub - ac[y, x, 3]) * v[y, x] / q[y, x]
         ac[y, x, 3] = sub
     n = Q.tapa(ac, zm, lado, lado, xa, xb)
+    resto = (ac[..., 3] <= 0) & dentro
+    if resto.any():  # vão largo demais para o tapa: copia o ponto visto mais próximo, nunca deixa preto
+        y, x = np.where(resto); j = distance_transform_edt(ac[..., 3] <= 0, return_distances=False, return_indices=True)[:, y, x]; ac[y, x] = ac[j[0], j[1]]; zm[y, x] = zm[j[0], j[1]]
     cor = ac[..., :3] / np.maximum(ac[..., 3:], 1e-9)
     return np.ascontiguousarray(cor), np.where(zm > 0, zm, 1e5).astype("f4"), n
 
