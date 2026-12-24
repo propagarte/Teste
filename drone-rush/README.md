@@ -27,10 +27,10 @@ O jogo não usa internet, câmera nem microfone. A única permissão é a de vib
 | Precisão | Botão Precisão | LT | Shift |
 | Mapa | Tocar no minimapa | Select | M |
 | Reposicionar | Pausa › Reposicionar | Y | R |
-| Limpar a tela para filmar | Botão vermelho; toque na tela para voltar | RB | V |
+| Limpar a tela para filmar | Botão vermelho; toque no centro para voltar | RB | V |
 | Pausar | Botão de pausa ou voltar do Android | Start | Esc ou P |
 
-Para gravar um vídeo, limpe a tela e use o gravador do próprio Samsung.
+Para gravar um vídeo, limpe a tela e use o gravador do próprio Samsung. Os dois analógicos continuam funcionando, só ficam invisíveis.
 
 ## Pastas
 
@@ -52,6 +52,7 @@ python arte/cena.py
 python arte/drone.py
 python arte/mundo.py
 python arte/sons.py jogo/audio
+python arte/icone.py jogo
 
 # testes de voo, colisão, travessias, corrida e treinamento
 godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn
@@ -59,15 +60,16 @@ godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn
 # imagens de conferência
 godot --path jogo --rendering-method mobile res://testes/captura.tscn -- pasta rua festival
 
-# APK assinado
-GODOT=/caminho/do/godot ferramentas/gera_apk.sh
+# APK assinado, com os shaders já preparados (precisa de vídeo; sem monitor, use TELA="xvfb-run -a")
+TELA=env GODOT=/caminho/do/godot ferramentas/gera_apk.sh
 ```
 
 O APK usa a chave de teste `ferramentas/teste.keystore` (senha pública "android"). Ela serve só para instalar no seu aparelho. Para a Google Play será preciso criar uma chave própria e guardá-la fora do repositório.
 
 ## O que foi testado e o que não foi
 
-- Voo, freio, colisões, limites, travessias, corrida, treinamento e a rota Vila › casa da varanda › ponte › Festival passam em testes automáticos no motor do jogo.
+- Voo, freio, colisões, limites, travessias, corrida, treinamento, a rota Vila › casa da varanda › ponte › Festival e o toque com vários dedos passam em 39 verificações automáticas no motor do jogo.
+- O pacote de dados exportado para o Android foi aberto fora do projeto, em Linux, e chega ao menu sem arquivos faltando.
 - As imagens foram geradas pelo mesmo renderizador usado no Android, rodando em computador e sem placa de vídeo.
 - **O APK ainda não rodou em um celular.** Fluidez, aquecimento, toque com dois polegares, controle Bluetooth e vibração precisam ser conferidos no S24 Ultra.
 

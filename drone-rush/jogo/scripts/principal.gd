@@ -250,7 +250,10 @@ func _botao(n: String) -> void:
 		"pausa": pausa()
 		"mapa": pausa(true, "mapa")
 		"camera": camera.alterna()
-		"limpar": hud.limpo = not hud.limpo
+		"limpar":
+			hud.limpo = not hud.limpo
+			if hud.limpo:
+				hud.diz("Tela limpa", "Continue pilotando; toque no centro para voltar", 1.8)
 		"precisao": Comandos.precisao_toque = not Comandos.precisao_toque
 		"solo": camera.solo()
 		"nivelar": camera.nivela()

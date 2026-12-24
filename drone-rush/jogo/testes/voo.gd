@@ -70,6 +70,128 @@ func corre() -> void:
 
 
 
+## Dedos de verdade: passam pelo mesmo caminho dos eventos de toque do Android.
+func dedo(i: int, p: Vector2, aperta: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = get_viewport().get_final_transform() * p
+	e.pressed = aperta
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+
+
+func arrasta(i: int, de: Vector2, ate: Vector2) -> void:
+	for k in 4:
+		var e := InputEventScreenDrag.new()
+		e.index = i
+		e.position = get_viewport().get_final_transform() * de.lerp(ate, (k + 1) / 4.0)
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+
+
+func toca(p: Vector2) -> void:
+	await dedo(5, p, true)
+	await dedo(5, p, false)
+
+
+func toque() -> void:
+	print("— toque na tela")
+	Comandos.roteiro = null
+	Config.d.esquema = 0
+	j.comeca("livre")
+	var d: Drone = j.drone
+	var h: Hud = j.hud
+	d.coloca(Vector3(0, 50, 60), 0.0)
+	await passos(30)
+	var e: Vector2 = h._centro_e
+	var r: Vector2 = h._centro_d
+	var meio: Vector2 = h.size * 0.5
+	var bt := func(n: String) -> Vector2:
+		for b in h._botoes:
+			if b.n == n:
+				return b.p
+		return Vector2.ZERO
+
+	await dedo(0, e, true)
+	await dedo(1, r, true)
+	await arrasta(0, e, e + Vector2(0, -92))
+	await arrasta(1, r, r + Vector2(0, -92))
+	await passos(300)
+	ok(d.vel.y > 5.0 and d.vel.z < -14.0, "dois polegares ao mesmo tempo: sobe a %.1f e avança a %.1f m/s" % [d.vel.y, -d.vel.z])
+	var fpv: bool = j.camera.fpv
+	await toca(bt.call("camera"))
+	await passos(20)
+	ok(j.camera.fpv != fpv and d.vel.z < -14.0, "terceiro dedo troca a câmera sem soltar os analógicos")
+	await dedo(0, e, false)
+	await dedo(1, r, false)
+	await passos(300)
+	ok(d.vel.length() < 0.3, "soltar os dois dedos freia e paira (%.2f m/s)" % d.vel.length())
+
+	for esq in 2:
+		Config.d.esquema = esq
+		d.coloca(Vector3(0, 50, 60), 0.0)
+		await dedo(0, e, true)
+		await arrasta(0, e, e + Vector2(92, 0))
+		await passos(120)
+		var ce: Array = [Comandos.lado > 0.9, Comandos.giro > 0.9]
+		await dedo(0, e, false)
+		await dedo(1, r, true)
+		await arrasta(1, r, r + Vector2(92, 0))
+		await passos(120)
+		var cd: Array = [Comandos.lado > 0.9, Comandos.giro > 0.9]
+		await dedo(1, r, false)
+		ok(ce == [esq == 0, esq == 1] and cd == [esq == 1, esq == 0], "%s: esquerdo %s, direito %s" % [["Personalizado", "Modo 2"][esq], "desliza" if ce[0] else "gira", "desliza" if cd[0] else "gira"])
+	Config.d.esquema = 0
+
+	var i0: float = j.camera.inclinacao
+	await dedo(2, meio + Vector2(0, -120), true)
+	await arrasta(2, meio + Vector2(0, -120), meio + Vector2(0, 60))
+	await dedo(2, meio + Vector2(0, 60), false)
+	await passos(80) # a lente chega ao ângulo em meio segundo
+	ok(absf(j.camera.inclinacao - i0) > 15.0, "arrastar no centro inclina a lente (%.0f°)" % (j.camera.inclinacao - i0))
+	await toca(meio)
+	await passos(80)
+	ok(absf(j.camera.inclinacao) < 0.5, "tocar na mira nivela a lente")
+	await toca(bt.call("solo"))
+	await passos(80)
+	ok(j.camera.inclinacao < -89.0, "botão 90° olha o chão")
+	await toca(bt.call("solo"))
+	await toca(bt.call("precisao"))
+	await passos(5)
+	ok(Comandos.precisao, "botão Precisão liga")
+	await toca(bt.call("precisao"))
+
+	await toca(bt.call("limpar"))
+	await dedo(1, r, true)
+	await arrasta(1, r, r + Vector2(0, -92))
+	await passos(120)
+	ok(h.limpo and Comandos.frente > 0.9, "tela limpa continua pilotando com os polegares")
+	await dedo(1, r, false)
+	await toca(meio + Vector2(0, 40))
+	ok(not h.limpo, "toque no centro traz o painel de volta")
+
+	await dedo(1, r, true)
+	await arrasta(1, r, r + Vector2(0, -92))
+	await toca(bt.call("pausa"))
+	ok(get_tree().paused and j.tela.atual == "pausa", "botão de pausa abre o menu")
+	await dedo(1, r, false)
+	for k in 5:
+		await get_tree().process_frame
+	var c: Button = null
+	for b: Button in j.tela.find_children("*", "Button", true, false):
+		if b.text == "Continuar" and b.is_visible_in_tree():
+			c = b
+	await toca(c.get_global_rect().get_center() if c else Vector2.ZERO)
+	for k in 5:
+		await get_tree().process_frame
+	await passos(10)
+	ok(c != null and not get_tree().paused and absf(Comandos.frente) < 0.01, "tocar em Continuar retoma o voo com os analógicos soltos")
+	await toca(Vector2(142, 190))
+	ok(j.tela.atual == "mapa", "tocar no minimapa abre o mapa")
+	j.pausa(false)
+	Comandos.roteiro = {}
+
+
 func _ready() -> void:
 	Config.d = Config.PADRAO.duplicate(true)
 	j = (load("res://cenas/principal.tscn") as PackedScene).instantiate()
@@ -84,6 +206,11 @@ func _ready() -> void:
 	if so.has("corrida"):
 		await corre()
 		get_tree().quit()
+		return
+	await toque()
+	if so.has("toque"):
+		print("FALHAS: %d" % falhas)
+		get_tree().quit(mini(falhas, 100))
 		return
 	print("— voo")
 	j.comeca("livre")

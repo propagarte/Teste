@@ -98,27 +98,29 @@ func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		var p: Vector2 = get_global_transform_with_canvas().affine_inverse() * ev.position
 		if ev.pressed:
-			if limpo:
-				limpo = false
-				return
-			for b in _botoes:
-				if p.distance_to(b.p) < b.r + 14.0:
-					_dedos[ev.index] = {t = "botao", n = b.n}
-					botao.emit(b.n)
+			if not limpo:
+				for b in _botoes:
+					if p.distance_to(b.p) < b.r + 14.0:
+						_dedos[ev.index] = {t = "botao", n = b.n}
+						botao.emit(b.n)
+						return
+				if p.distance_to(Vector2(142, 190)) < 86.0:
+					botao.emit("mapa")
 					return
-			if p.distance_to(Vector2(142, 190)) < 86.0:
-				botao.emit("mapa")
-				return
-			if p.distance_to(size * 0.5) < 46.0:
-				botao.emit("nivelar")
-				return
+				if p.distance_to(size * 0.5) < 46.0:
+					botao.emit("nivelar")
+					return
 			if p.y > size.y * 0.36 and p.x < size.x * 0.36:
 				_dedos[ev.index] = {t = "esq", o = p, p = p}
 			elif p.y > size.y * 0.36 and p.x > size.x * 0.70:
 				_dedos[ev.index] = {t = "dir", o = p, p = p}
 			else:
-				_dedos[ev.index] = {t = "lente", p = p}
+				_dedos[ev.index] = {t = "lente", p = p, o = p}
 		else:
+			# tela limpa: os polegares continuam pilotando; um toque curto fora deles traz o painel de volta
+			var s: Dictionary = _dedos.get(ev.index, {})
+			if limpo and s.get("t", "") == "lente" and p.distance_to(s.o) < 14.0:
+				limpo = false
 			_dedos.erase(ev.index)
 			_eixos()
 	elif ev is InputEventScreenDrag and _dedos.has(ev.index):
@@ -169,9 +171,13 @@ func _placa(r: Rect2, c := VID, raio := 12) -> void:
 
 
 func _draw() -> void:
-	if not drone or limpo:
+	if not drone:
 		return
 	var s := size
+	if limpo:
+		if aviso == "Tela limpa":
+			_aviso(s)
+		return
 	_telemetria()
 	_bussola(Vector2(s.x * 0.5, 40))
 	_mira(s * 0.5)
@@ -192,13 +198,18 @@ func _draw() -> void:
 		_txt(_f2, Vector2(s.x * 0.5, 145), instrucao, 24, BR, HORIZONTAL_ALIGNMENT_CENTER)
 	if grande != "":
 		_txt(_f3, Vector2(s.x * 0.5, s.y * 0.44), grande, 150, BR, HORIZONTAL_ALIGNMENT_CENTER)
-	if _t_aviso > 0.0:
-		var a := minf(1.0, _t_aviso * 2.0)
-		_txt(_f3, Vector2(s.x * 0.5, s.y * 0.28), aviso, 46, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
-		if sub != "":
-			_txt(_f2, Vector2(s.x * 0.5, s.y * 0.28 + 32), sub, 22, Color(LA, a), HORIZONTAL_ALIGNMENT_CENTER)
+	_aviso(s)
 	if drone.fora:
 		_txt(_f1, Vector2(s.x * 0.5, s.y * 0.70), "LIMITE DA ÁREA DE VOO", 28, LA, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _aviso(s: Vector2) -> void:
+	if _t_aviso <= 0.0:
+		return
+	var a := minf(1.0, _t_aviso * 2.0)
+	_txt(_f3, Vector2(s.x * 0.5, s.y * 0.28), aviso, 46, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
+	if sub != "":
+		_txt(_f2, Vector2(s.x * 0.5, s.y * 0.28 + 32), sub, 22, Color(LA, a), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _telemetria() -> void:
