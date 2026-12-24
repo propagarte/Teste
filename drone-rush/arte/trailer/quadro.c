@@ -36,6 +36,29 @@ void bordas(const float *z, const unsigned char *id, int w, int h, unsigned char
 	}
 }
 
+// o fundo colado na silhueta de algo bem mais perto vem misturado com a cor dele: troca pela cor limpa logo ao lado
+void limpa(float *c, const float *z, float *conf, int w, int h) {
+	int m = 0; int *l = malloc(4L * w * h); float *n;
+	for (int y = 4; y < h - 4; y++) for (int x = 4; x < w - 4; x++) {
+		int i = y * w + x; if (z[i] < 2.f) continue; float p = 1e9f;
+		for (int j = -2; j <= 2; j++) for (int k = -2; k <= 2; k++) p = MIN(p, z[i + j * w + k]);
+		if (p < 30.f && p < .45f * z[i]) l[m++] = i;
+	}
+	n = malloc(16L * (m + 1));
+	#pragma omp parallel for schedule(dynamic, 256)
+	for (int e = 0; e < m; e++) {
+		int i = l[e], x = i % w, y = i / w; float s[3] = {0, 0, 0}, t = 0;
+		for (int R = 4; R <= 7 && t < 1e-3f; R += 3) for (int j = -R; j <= R; j++) for (int k = -R; k <= R; k++) {
+			int X = x + k, Y = y + j; if (X < 2 || Y < 2 || X >= w - 2 || Y >= h - 2) continue; int o = Y * w + X; if (z[o] < .75f * z[i]) continue;
+			int ok = 1; for (int a = -2; a <= 2 && ok; a++) for (int b = -2; b <= 2; b++) { float q = z[o + a * w + b]; if (q < 30.f && q < .45f * z[o]) { ok = 0; break; } }
+			if (!ok) continue; float g = 1.f / (1 + j * j + k * k); g *= g; for (int q = 0; q < 3; q++) s[q] += g * c[3 * o + q]; t += g;
+		}
+		n[4 * e + 3] = t; if (t > 0) for (int q = 0; q < 3; q++) n[4 * e + q] = s[q] / t;
+	}
+	for (int e = 0; e < m; e++) if (n[4 * e + 3] > 0) { for (int q = 0; q < 3; q++) c[3 * l[e] + q] = n[4 * e + q]; conf[l[e]] = MAX(conf[l[e]], .25f); }
+	free(l); free(n);
+}
+
 typedef struct { float x, y, z; } P3;
 
 static inline void cub(float t, float *w) {

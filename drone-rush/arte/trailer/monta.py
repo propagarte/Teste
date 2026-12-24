@@ -87,7 +87,9 @@ class Tomada:
             est = (lambda e, lim, dep: lambda q: e(max(q, lim) if dep else min(q, lim - 1e-3)))(est, c / F, n >= c)
         obt = s.P.get("obturador", .5); sub = sub or s.passos_do_obturador(a, est, t, obt)
         fr = np.zeros((R.LADO, R.LADO), "f4"); D = s.P.get("titulo", 6.0); D = D(t) if callable(D) else D
-        cor, z, f = R.quadro(a, b, t, est, sub=sub, obt=obt, fundo=(fr, D)); fr /= sub
+        lim = [0] + [c / F for c in s.T.get("corte", [])] + [1e9]; j = bisect.bisect_right(lim, t + 1e-6) - 1
+        reserva = [s.chave(j_) for j_ in (i - 1, i + 2) if 0 <= j_ < len(s.qs) and lim[j] - 1e-6 <= s.qs[j_] / F < lim[j + 1] - 1e-6]
+        cor, z, f = R.quadro(a, b, t, est, sub=sub, obt=obt, fundo=(fr, D), reserva=reserva); fr /= sub
         cam, lente, _ = est(t); extras.poe(s.nome, t, cor, z, cam, lente / 36 * R.LADO, s.P, (fr, D))
         P = {k: v(t) if callable(v) else v for k, v in s.P.items()}  # exposição pode variar no tempo, como a íris da câmera
         return R.acaba(cor, z, P, n), np.clip(fr, 0, 1), f

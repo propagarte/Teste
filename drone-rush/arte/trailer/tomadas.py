@@ -450,7 +450,15 @@ def cam_moedas(t, T):
     return dict(de=P(p[0], p[1] + .62, p[2] + .25) + treme(t, .015), para=P(q[0], q[1] + .16, q[2]), lente=27, rola=3 * math.sin(t * 1.4))
 
 
-T["moedas"] = dict(dur=84, passo=5, monta=monta_moedas, cam=cam_moedas, anima=anima_moedas)
+def chaves_moedas():
+    """Quadros-chave a cada 5, com um par colado no instante em que cada moeda é apanhada (ela some entre um e outro)."""
+    h = [(.62 + i * .40) * 24 for i in range(9)]; s = {0, 84} | {int(x) + d for x in h for d in (0, 1) if int(x) + d < 84}; s = sorted(s); r = set(s)
+    for a, b in zip(s, s[1:]):
+        n = math.ceil((b - a) / 5); r |= {round(a + (b - a) * k / n) for k in range(1, n)}
+    return sorted(r)
+
+
+T["moedas"] = dict(dur=84, lista=chaves_moedas(), monta=monta_moedas, cam=cam_moedas, anima=anima_moedas)
 
 
 # ------------------------------------------------------------------ BATALHA: oito drones no cruzamento do Distrito Neon
@@ -547,7 +555,7 @@ def anima_final(t, T):
 T["final"] = dict(dur=204, passos=[(96, 4), (204, 9)], monta=monta_final, cam=cam_final, anima=anima_final)
 
 # luz de cinema das naves: potência (W) para uma nave de tamanho 1, da principal e dos contornos
-for k, h in dict(vila=dict(key=14, rim=10), ponte=dict(key=16, rim=10), porto=dict(key=18, rim=14), porto2=dict(key=18, rim=14), vale=dict(key=9, rim=12), festival=dict(key=26, rim=40, c1=(1, .25, .6), c2=(.2, .6, 1)),
+for k, h in dict(vila=dict(key=14, rim=10), ponte=dict(key=16, rim=10), porto=dict(key=18, rim=14), porto2=dict(key=34, rim=34), vale=dict(key=9, rim=12), festival=dict(key=26, rim=40, c1=(1, .25, .6), c2=(.2, .6, 1)),
                  neon=dict(key=44, rim=60, c1=(1, .20, .75), c2=(.15, .75, 1)), corrida=dict(key=10, rim=14, c1=(.3, .6, 1), c2=(1, .5, .2)), moedas=dict(key=8, rim=10), batalha=dict(key=60, rim=70, c1=(1, .25, .55), c2=(.15, .7, 1), n=7), final=dict(key=9, rim=8, n=5)).items():
     T[k]["holo"] = h
 

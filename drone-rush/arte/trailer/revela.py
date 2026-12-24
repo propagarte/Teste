@@ -1,7 +1,7 @@
 """Dos quadros-chave aos quadros finais: movimento, obturador, foco, névoa, brilho e revelação."""
 import ctypes, json, math, os, sys
 import numpy as np
-from scipy.ndimage import gaussian_filter, zoom
+from scipy.ndimage import binary_dilation, gaussian_filter, zoom
 
 DADOS = os.environ.get("TRAILER_DADOS", os.path.expanduser("~/.cache/drone-rush-trailer"))
 Q = ctypes.CDLL(f"{DADOS}/quadro.so")
@@ -10,6 +10,7 @@ LADO = 640 if os.environ.get("PREVIA") else 1920
 F4 = np.ctypeslib.ndpointer("f4", flags="C"); U1 = np.ctypeslib.ndpointer("u1", flags="C"); I4 = np.ctypeslib.ndpointer("i4", flags="C"); U2 = np.ctypeslib.ndpointer("u2", flags="C")
 ci, cf = ctypes.c_int, ctypes.c_float
 Q.bordas.argtypes = [F4, U1, ci, ci, U1, F4]
+Q.limpa.argtypes = [F4, F4, F4, ci, ci]
 Q.leva.argtypes = [F4, U1, U1, ci, ci, F4, cf, ci, ci, I4, I4, F4, F4, F4, F4]
 Q.junta.argtypes = [F4, F4, F4, F4, ci, ci, F4, F4, F4, F4, F4, F4, cf, ci, ci, I4, I4, F4, F4, cf]
 Q.lente.argtypes = [F4, F4, ci, ci, I4, I4, cf, cf, cf, F4]
@@ -29,9 +30,11 @@ class Chave:
     def __init__(s, arq, P):
         d = np.load(arq); s.m = json.loads(str(d["meta"])); s.t = s.m["t"]
         s.cor = np.ascontiguousarray(d["cor"].astype("f4")); s.z = np.ascontiguousarray(np.maximum(d["z"], .02)); s.id = np.ascontiguousarray(d["id"])
+        s.id[binary_dilation(s.id == 255, iterations=2)] = 255  # a beirada do anteparo dos cantos vem escurecida
         s.h, s.w = s.z.shape
         s.q = np.empty(s.z.shape, "u1"); s.conf = np.empty(s.z.shape, "f4"); Q.bordas(s.z, s.id, s.w, s.h, s.q, s.conf)
         s.cam = np.array(s.m["cam"]); s.f = s.m["lente"] / 36 * s.w
+        Q.limpa(s.cor, s.z, s.conf, s.w, s.h)
         s.objs = {int(k): np.array(v) for k, v in s.m["objs"].items()}
         n = P.get("nevoa")
         if n:
@@ -67,7 +70,7 @@ def luzes(cor, z, cam, f, lista, t, k=1.0):
         Q.feixe(cor, z, n, n, xa, xb, f, m, np.array(o, "f4"), np.array(d, "f4"), r0, tg, al, np.array(c, "f4") * g * k, _ru, 512, t)
 
 
-def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5, fundo=None):
+def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5, fundo=None, reserva=()):
     """estado(t) -> (matriz da câmera, lente, {id: matriz}). Devolve cor linear e profundidade.
     fundo: (máscara de saída, distância): marca o que está na frente dessa distância (o título passa por trás)."""
     xa, xb = faixas(lado)
@@ -87,6 +90,19 @@ def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5, fundo=None):
             zm = zs.copy()
         if fundo:
             np.add(fundo[0], (zs > 0) & (zs < fundo[1]), out=fundo[0])
+    falta = ac[..., 3] <= 0; dentro = np.zeros_like(falta); c0 = xa[0]; dentro[:, c0:lado - c0] = True; dentro[c0:lado - c0] = True; falta &= dentro
+    if reserva and falta.sum() > 25 * (lado / 1920) ** 2:  # o que os dois vizinhos não viram, os quadros-chave seguintes talvez tenham visto
+        cam, lente, objs = estado(t); f = lente / 36 * lado; fz = np.zeros((lado, lado), "f4")
+        for k in reserva:
+            a = leva(k, cam, f, objs, lado, xa, xb); a2, z2 = np.zeros_like(ac), np.full_like(zs, -1)
+            Q.junta(k.cor, k.cor, k.conf, k.conf, k.w, k.h, *a, *a, 0.0, lado, lado, xa, xb, a2, z2, 1.0); m = falta & (a2[..., 3] > 0) & (z2 > fz)
+            ac[m] = a2[m]; zm[m] = z2[m]; fz[m] = z2[m]
+    meia = (ac[..., 3] > .5) & (ac[..., 3] < sub - .5)  # visto só em parte da exposição: o resto do tempo ali era fundo, não a silhueta
+    if meia.any():
+        p = (ac[..., 3] > sub - .5) * np.clip(zm, 0, 400) ** 2 * 1e-3; p = p.astype("f4"); q = gaussian_filter(p, 2.2, truncate=3); y, x = np.where(meia & (q > 1e-6))
+        for c in range(3):
+            v = gaussian_filter(ac[..., c] / sub * p, 2.2, truncate=3); ac[y, x, c] += (sub - ac[y, x, 3]) * v[y, x] / q[y, x]
+        ac[y, x, 3] = sub
     n = Q.tapa(ac, zm, lado, lado, xa, xb)
     cor = ac[..., :3] / np.maximum(ac[..., 3:], 1e-9)
     return np.ascontiguousarray(cor), np.where(zm > 0, zm, 1e5).astype("f4"), n
