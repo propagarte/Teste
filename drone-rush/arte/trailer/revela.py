@@ -12,7 +12,7 @@ ci, cf = ctypes.c_int, ctypes.c_float
 Q.bordas.argtypes = [F4, U1, ci, ci, U1, F4]
 Q.limpa.argtypes = [F4, F4, F4, ci, ci]
 Q.leva.argtypes = [F4, U1, U1, ci, ci, F4, cf, ci, ci, I4, I4, F4, F4, F4, F4]
-Q.junta.argtypes = [F4, F4, F4, F4, ci, ci, F4, F4, F4, F4, F4, F4, cf, ci, ci, I4, I4, F4, F4, cf]
+Q.junta.argtypes = [F4, F4, F4, F4, F4, F4, ci, ci, F4, F4, F4, F4, F4, F4, cf, ci, ci, I4, I4, F4, F4, cf]
 Q.lente.argtypes = [F4, F4, ci, ci, I4, I4, cf, cf, cf, F4]
 Q.tapa.argtypes = [F4, F4, ci, ci, I4, I4]
 Q.revela.argtypes = [F4, ci, ci, I4, I4, F4, ci, cf, cf, cf, cf, ctypes.c_uint, cf, U2]
@@ -85,7 +85,7 @@ def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5, fundo=None, reserva=()):
         else:
             b = leva(kb, cam, f, objs, lado, xa, xb); kb_ = kb
             s = min(max((tt - ka.t) / max(kb.t - ka.t, 1e-6), 0), 1); s = s * s * (3 - 2 * s)
-        Q.junta(ka.cor, kb_.cor, ka.conf, kb_.conf, ka.w, ka.h, *a, *b, s, lado, lado, xa, xb, ac, zs, 1.0)
+        Q.junta(ka.cor, kb_.cor, ka.z, kb_.z, ka.conf, kb_.conf, ka.w, ka.h, *a, *b, s, lado, lado, xa, xb, ac, zs, 1.0)
         if i == sub // 2:
             zm = zs.copy()
         if fundo:
@@ -95,7 +95,7 @@ def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5, fundo=None, reserva=()):
         cam, lente, objs = estado(t); f = lente / 36 * lado; fz = np.zeros((lado, lado), "f4")
         for k in reserva:
             a = leva(k, cam, f, objs, lado, xa, xb); a2, z2 = np.zeros_like(ac), np.full_like(zs, -1)
-            Q.junta(k.cor, k.cor, k.conf, k.conf, k.w, k.h, *a, *a, 0.0, lado, lado, xa, xb, a2, z2, 1.0); m = falta & (a2[..., 3] > 0) & (z2 > fz)
+            Q.junta(k.cor, k.cor, k.z, k.z, k.conf, k.conf, k.w, k.h, *a, *a, 0.0, lado, lado, xa, xb, a2, z2, 1.0); m = falta & (a2[..., 3] > 0) & (z2 > fz)
             ac[m] = a2[m]; zm[m] = z2[m]; fz[m] = z2[m]
     meia = (ac[..., 3] > .5) & (ac[..., 3] < sub - .5)  # visto só em parte da exposição: o resto do tempo ali era fundo, não a silhueta
     if meia.any():

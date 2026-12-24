@@ -66,14 +66,15 @@ static inline void cub(float t, float *w) {
 	w[0] = a * (t3 - 2 * t2 + t); w[1] = (a + 2) * t3 - (a + 3) * t2 + 1; w[2] = -(a + 2) * t3 + (2 * a + 3) * t2 - a * t; w[3] = a * (t2 - t3);
 }
 
-// cor em float RGB; amostra bicúbica limitada aos vizinhos (sem halos)
-static inline void amostra(const float *c, int w, int h, float u, float v, float *o) {
-	int x = (int)floorf(u), y = (int)floorf(v); float wx[4], wy[4]; cub(u - x, wx); cub(v - y, wy);
-	float s[3] = {0, 0, 0}, mn[3] = {1e9f, 1e9f, 1e9f}, mx[3] = {-1e9f, -1e9f, -1e9f};
+// cor em float RGB; amostra bicúbica limitada aos vizinhos (sem halos) e só entre pontos da mesma profundidade (sem vazar a silhueta)
+static inline void amostra(const float *c, const float *z, int w, int h, float u, float v, float *o) {
+	int x = (int)floorf(u), y = (int)floorf(v), rx = MIN(MAX((int)floorf(u + .5f), 0), w - 1), ry = MIN(MAX((int)floorf(v + .5f), 0), h - 1); float wx[4], wy[4]; cub(u - x, wx); cub(v - y, wy);
+	float s[3] = {0, 0, 0}, mn[3] = {1e9f, 1e9f, 1e9f}, mx[3] = {-1e9f, -1e9f, -1e9f}, zb = z[ry * w + rx], lo = zb * .72f, hi = zb * 1.39f, t = 0; const float *b = c + 3 * (ry * w + rx);
 	for (int j = 0; j < 4; j++) { int yy = MIN(MAX(y + j - 1, 0), h - 1);
-		for (int i = 0; i < 4; i++) { int xx = MIN(MAX(x + i - 1, 0), w - 1); const float *p = c + 3 * (yy * w + xx); float k = wx[i] * wy[j];
+		for (int i = 0; i < 4; i++) { int xx = MIN(MAX(x + i - 1, 0), w - 1), n = yy * w + xx; if (z[n] < lo || z[n] > hi) continue; const float *p = c + 3 * n; float k = wx[i] * wy[j]; t += k;
 			for (int q = 0; q < 3; q++) { s[q] += k * p[q]; if ((i == 1 || i == 2) && (j == 1 || j == 2)) { mn[q] = MIN(mn[q], p[q]); mx[q] = MAX(mx[q], p[q]); } } } }
-	for (int q = 0; q < 3; q++) o[q] = MIN(MAX(s[q], mn[q]), mx[q]);
+	if (t < .25f || mx[0] < -1e8f) { for (int q = 0; q < 3; q++) o[q] = b[q]; return; }
+	for (int q = 0; q < 3; q++) o[q] = MIN(MAX(s[q] / t, mn[q]), mx[q]);
 }
 
 // m: por objeto (id), matriz 3x4 que leva (pixel_x*z, pixel_y*z, z, 1) da origem a (x*z, y*z, z) do destino
@@ -102,7 +103,7 @@ void leva(const float *z, const unsigned char *id, const unsigned char *q, int w
 				if (bd) { // pixel de silhueta: um quadradinho do tamanho dele
 					float s = .5f * esc * MIN(3.f, z[i] / A.z) + .03f;
 					int ax = MAX(0, (int)ceilf(A.x - s - .5f)), bx = MIN(W - 1, (int)floorf(A.x + s - .5f)), ay = MAX(y0, (int)ceilf(A.y - s - .5f)), by = MIN(y1 - 1, (int)floorf(A.y + s - .5f));
-					for (int Y = ay; Y <= by; Y++) for (int X = ax; X <= bx; X++) { int o = Y * W + X; if (A.z < oz[o]) { oz[o] = A.z; float e = z[i] > 0 ? A.z / z[i] / esc : 1; ou[o] = x + (X + .5f - A.x) * e; ov[o] = y + (Y + .5f - A.y) * e; } }
+					for (int Y = ay; Y <= by; Y++) for (int X = ax; X <= bx; X++) { int o = Y * W + X; if (A.z < oz[o]) { oz[o] = A.z; float e = z[i] > 0 ? A.z / z[i] / esc : 1; ou[o] = x + MIN(MAX((X + .5f - A.x) * e, -.49f), .49f); ov[o] = y + MIN(MAX((Y + .5f - A.y) * e, -.49f), .49f); } }
 				}
 				if (x + 1 >= w || y + 1 >= h || (q[i] & 3) || (q[i + 1] & 2) || (q[i + w] & 1)) continue;
 				P3 B = pt[i + 1], C = pt[i + w], D = pt[i + w + 1];
@@ -129,15 +130,15 @@ void leva(const float *z, const unsigned char *id, const unsigned char *q, int w
 }
 
 // junta dois quadros-chave já levados ao destino e soma em ac (acumulador RGB)
-void junta(const float *ca, const float *cb, const float *fa, const float *fb, int w, int h, const float *za, const float *ua, const float *va, const float *zb, const float *ub, const float *vb, float s, int W, int H,
+void junta(const float *ca, const float *cb, const float *pa, const float *pb, const float *fa, const float *fb, int w, int h, const float *za, const float *ua, const float *va, const float *zb, const float *ub, const float *vb, float s, int W, int H,
 	const int *xa, const int *xb, float *ac, float *zs, float peso) {
 	#pragma omp parallel for schedule(dynamic, 16)
 	for (int y = 0; y < H; y++) {
 		for (int x = xa[y]; x < xb[y]; x++) {
 			int o = y * W + x; float A[3], B[3], p = 0, r = 0; int ta = za[o] < 1e29f, tb = zb && zb[o] < 1e29f;
 			if (ta && tb) { float d = (za[o] - zb[o]) / MIN(za[o], zb[o]); if (d > .06f) ta = 0; else if (d < -.06f) tb = 0; }
-			if (ta) { int xx = MIN(MAX((int)(ua[o] + .5f), 0), w - 1), yy = MIN(MAX((int)(va[o] + .5f), 0), h - 1); p = (1 - s + .002f) * fa[yy * w + xx]; amostra(ca, w, h, ua[o], va[o], A); }
-			if (tb) { int xx = MIN(MAX((int)(ub[o] + .5f), 0), w - 1), yy = MIN(MAX((int)(vb[o] + .5f), 0), h - 1); r = (s + .002f) * fb[yy * w + xx]; amostra(cb, w, h, ub[o], vb[o], B); }
+			if (ta) { int xx = MIN(MAX((int)(ua[o] + .5f), 0), w - 1), yy = MIN(MAX((int)(va[o] + .5f), 0), h - 1); p = (1 - s + .002f) * fa[yy * w + xx]; amostra(ca, pa, w, h, ua[o], va[o], A); }
+			if (tb) { int xx = MIN(MAX((int)(ub[o] + .5f), 0), w - 1), yy = MIN(MAX((int)(vb[o] + .5f), 0), h - 1); r = (s + .002f) * fb[yy * w + xx]; amostra(cb, pb, w, h, ub[o], vb[o], B); }
 			float t = p + r;
 			if (t <= 0) { zs[o] = -1; continue; }
 			t = 1.f / t; zs[o] = ta && tb ? MIN(za[o], zb[o]) : (ta ? za[o] : zb[o]);
