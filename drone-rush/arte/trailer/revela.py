@@ -1,0 +1,128 @@
+"""Dos quadros-chave aos quadros finais: movimento, obturador, foco, névoa, brilho e revelação."""
+import ctypes, json, math, os, sys
+import numpy as np
+from scipy.ndimage import gaussian_filter, zoom
+
+DADOS = os.environ.get("TRAILER_DADOS", os.path.expanduser("~/.cache/drone-rush-trailer"))
+Q = ctypes.CDLL(f"{DADOS}/quadro.so")
+F = 24
+LADO = 1920
+F4 = np.ctypeslib.ndpointer("f4", flags="C"); U1 = np.ctypeslib.ndpointer("u1", flags="C"); I4 = np.ctypeslib.ndpointer("i4", flags="C"); U2 = np.ctypeslib.ndpointer("u2", flags="C")
+ci, cf = ctypes.c_int, ctypes.c_float
+Q.bordas.argtypes = [F4, U1, ci, ci, U1, F4]
+Q.leva.argtypes = [F4, U1, U1, ci, ci, F4, cf, ci, ci, I4, I4, F4, F4, F4, F4]
+Q.junta.argtypes = [F4, F4, F4, F4, ci, ci, F4, F4, F4, F4, F4, F4, cf, ci, ci, I4, I4, F4, F4, cf]
+Q.lente.argtypes = [F4, F4, ci, ci, I4, I4, cf, cf, cf, F4]
+Q.tapa.argtypes = [F4, F4, ci, ci, I4, I4]
+Q.revela.argtypes = [F4, ci, ci, I4, I4, F4, ci, cf, cf, cf, cf, ctypes.c_uint, cf, U2]
+Q.nevoa.argtypes = [F4, F4, ci, ci, cf, F4, cf, cf, cf, F4, F4, F4, cf, cf]
+
+
+def faixas(lado, cruz=True):
+    a = np.zeros(lado, "i4"); b = np.full(lado, lado, "i4")
+    if cruz:
+        k = int(lado * (1 - 1080 / 1920) / 2); fora = np.r_[0:k, lado - k:lado]; a[fora] = k; b[fora] = lado - k
+    return a, b
+
+
+class Chave:
+    def __init__(s, arq, P):
+        d = np.load(arq); s.m = json.loads(str(d["meta"])); s.t = s.m["t"]
+        s.cor = np.ascontiguousarray(d["cor"].astype("f4")); s.z = np.ascontiguousarray(np.maximum(d["z"], .02)); s.id = np.ascontiguousarray(d["id"])
+        s.h, s.w = s.z.shape
+        s.q = np.empty(s.z.shape, "u1"); s.conf = np.empty(s.z.shape, "f4"); Q.bordas(s.z, s.id, s.w, s.h, s.q, s.conf)
+        s.cam = np.array(s.m["cam"]); s.f = s.m["lente"] / 36 * s.w
+        s.objs = {int(k): np.array(v) for k, v in s.m["objs"].items()}
+        n = P.get("nevoa")
+        if n:
+            sol = np.array(P.get("sol", (0, 0, 1)), "f4")
+            Q.nevoa(s.cor, s.z, s.w, s.h, s.f, np.ascontiguousarray(s.cam[:3].astype("f4")), n["beta"], n.get("altura", 60), n.get("base", 0), np.array(n["ar"], "f4"), sol, np.array(n.get("sol", (0, 0, 0)), "f4"), n.get("g", .7), n.get("ceu", 4000))
+
+
+def leva(k, cam, f, objs, lado, xa, xb, desl=(0, 0)):
+    Ki = np.array([[1 / k.f, 0, -k.w / 2 / k.f, 0], [0, -1 / k.f, k.h / 2 / k.f, 0], [0, 0, -1, 0], [0, 0, 0, 1.0]])
+    Ko = np.array([[f, 0, -(lado / 2 + desl[0]), 0], [0, -f, -(lado / 2 + desl[1]), 0], [0, 0, -1, 0], [0, 0, 0, 1.0]])
+    ci_ = np.linalg.inv(cam); m = np.zeros((256, 12), "f4")
+    base = Ko @ ci_ @ k.cam @ Ki; m[:] = base[:3].ravel()
+    for i, M in k.objs.items():
+        if i in objs:
+            m[i] = (Ko @ ci_ @ objs[i] @ np.linalg.inv(M) @ k.cam @ Ki)[:3].ravel()
+    z = np.empty((lado, lado), "f4"); u = np.empty_like(z); v = np.empty_like(z); pt = np.empty(k.w * k.h * 3, "f4")
+    Q.leva(k.z, k.id, k.q, k.w, k.h, m.ravel(), lado / (k.w / 1.035), lado, lado, xa, xb, z, u, v, pt)
+    return z, u, v
+
+
+def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5):
+    """estado(t) -> (matriz da câmera, lente, {id: matriz}). Devolve cor linear e profundidade."""
+    xa, xb = faixas(lado)
+    ac = np.zeros((lado, lado, 4), "f4"); zs = np.full((lado, lado), -1, "f4"); zm = None
+    for i in range(sub):
+        tt = t + ((i + .5) / sub - .5) * obt / F if sub > 1 else t
+        cam, lente, objs = estado(tt)
+        f = lente / 36 * lado
+        a = leva(ka, cam, f, objs, lado, xa, xb)
+        if kb is None:
+            b = a; s = 0.0; kb_ = ka
+        else:
+            b = leva(kb, cam, f, objs, lado, xa, xb); kb_ = kb
+            s = min(max((tt - ka.t) / max(kb.t - ka.t, 1e-6), 0), 1); s = s * s * (3 - 2 * s)
+        Q.junta(ka.cor, kb_.cor, ka.conf, kb_.conf, ka.w, ka.h, *a, *b, s, lado, lado, xa, xb, ac, zs, 1.0)
+        if i == sub // 2:
+            zm = zs.copy()
+    n = Q.tapa(ac, zm, lado, lado, xa, xb)
+    cor = ac[..., :3] / np.maximum(ac[..., 3:], 1e-9)
+    return np.ascontiguousarray(cor), np.where(zm > 0, zm, 1e5).astype("f4"), n
+
+
+_lut = {}
+
+
+def acaba(cor, z, P, n=0, lado=LADO):
+    """Foco, brilho, raios de sol, cor e grão."""
+    xa, xb = faixas(lado); k = lado / 1920
+    fo = P.get("foco")
+    if fo:
+        o = np.zeros_like(cor); Q.lente(cor, z, lado, lado, xa, xb, fo["d"], fo["forca"] * k, fo.get("max", 26) * k, o); cor = o
+    ex = 2.0 ** P.get("exposicao", 0)
+    cor = cor * (np.array(P.get("branco", (1, 1, 1)), "f4") * ex)
+    # brilho da lente: o que é muito claro espalha
+    p = cor[:lado // 4 * 4, :lado // 4 * 4].reshape(lado // 4, 4, lado // 4, 4, 3).mean((1, 3))
+    q = np.minimum(np.maximum(p - P.get("corte", 1.2), 0), 30)
+    b = np.zeros_like(p)
+    for sg, w in ((1.2, .30), (4, .26), (12, .22), (36, .22)):
+        r = max(1, int(sg / 2)); d = q if r == 1 else q[:len(q) // r * r, :len(q) // r * r].reshape(len(q) // r, r, len(q) // r, r, 3).mean((1, 3))
+        g = np.stack([gaussian_filter(d[..., c], sg * k / r) for c in range(3)], -1)
+        if r > 1:
+            g = np.stack([zoom(g[..., c], (len(q) / len(d)), order=1)[:len(q), :len(q)] for c in range(3)], -1)
+            if g.shape != b.shape:
+                g = np.pad(g, ((0, len(q) - g.shape[0]), (0, len(q) - g.shape[1]), (0, 0)), mode="edge")
+        b += g * w
+    b *= P.get("brilho", .5)
+    if P.get("veu"):
+        b += np.stack([gaussian_filter(p[::4, ::4, c], 14 * k) for c in range(3)], -1).repeat(4, 0).repeat(4, 1)[:len(p), :len(p)] * P["veu"]
+    cor = cor + np.stack([zoom(b[..., c], 4, order=1) for c in range(3)], -1).astype("f4")
+    nm = P.get("lut", "m")
+    if nm not in _lut:
+        _lut[nm] = np.ascontiguousarray(np.load(f"{DADOS}/lut_{nm}.npy").astype("f4"))
+    o = np.zeros((lado, lado, 3), "u2")
+    Q.revela(np.ascontiguousarray(cor.astype("f4")), lado, lado, xa, xb, _lut[nm], 48, -12.0, 5.0, P.get("grao", .022), P.get("vinheta", .16), n * 7 + 1, P.get("sat", 1.06), o)
+    return o
+
+
+def recorta(o):
+    n = len(o); k = int(n * (1 - 1080 / 1920) / 2)
+    return o[k:n - k], o[:, k:n - k]
+
+
+def prova(arq, P, saida, lado=None):
+    from PIL import Image
+    k = Chave(arq, P); lado = lado or int(k.w / 1.035) // 4 * 4
+    cam, lente = k.cam, k.m["lente"] * 1.035
+    c, z, n = quadro(k, None, k.t, lambda t: (cam, lente, k.objs), lado, 1)
+    Image.fromarray((acaba(c, z, P, 0, lado) >> 8).astype("u1")).save(saida)
+
+
+if __name__ == "__main__":  # python revela.py TOMADA prova.npz saida.png [lado]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from tomadas_pos import POS
+    prova(sys.argv[2], POS[sys.argv[1]], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else None)
