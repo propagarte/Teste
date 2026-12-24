@@ -217,10 +217,11 @@ def m_superficie(q):
         c = s.mix(f, c, s.mix(1.0, c, (.42, .37, .29), "MULTIPLY"))
         c = s.mix(s.mat("MULTIPLY", s.faixa(grande, .35, .7), .30 * su), c, s.mix(1.0, c, (.78, .74, .68), "MULTIPLY"))
     c = s.mix(1.0, c, s.faixa(orm[0], 0.0, .85, .45, 1.0, False), "MULTIPLY")  # a oclusão fina da fotografia
-    n = s.normal(s.img(p["t_normal"], uv, False).outputs[0], min(1.4, p.get("relevo", 1.0)))
-    if p.get("relevo", 1.0) >= .5 and m[0] > .5:
-        n = s.relevo(orm[2], .012, .55, n)
     met = p.get("metalico", 0.0)
+    usinado = met >= .85  # motor, aro de lente, cromados: peça torneada é lisa; o relevo da foto vira papel-alumínio
+    n = s.normal(s.img(p["t_normal"], uv, False).outputs[0], min(.05 if usinado else 1.4, p.get("relevo", 1.0)))
+    if p.get("relevo", 1.0) >= .5 and m[0] > .5 and not usinado:
+        n = s.relevo(orm[2], .012, .55, n)
     if met or "metal" in p["t_cor"]:  # metal pintado nunca é liso por igual
         rug = s.mat("ADD", rug, s.mat("MULTIPLY", s.mat("SUBTRACT", s.ruido(pos, 3.1, 6), .5), .28), clamp=True)
     k = dict(cor=c, met=met, rug=rug, normal=n)
