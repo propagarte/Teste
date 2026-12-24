@@ -151,9 +151,9 @@ areia = np.maximum(areia, (alt < MAR + .4) * 1.0)
 concreto = np.maximum(piso, topo_molhe) * (1 - asf)
 asf = asf * (1 - topo_molhe)
 terra = np.maximum(trilha * .95, np.maximum(suave(1.4, .4, dist_casa + borda) * .6, suave(5.4, 3.6, estrada + borda * 1.4) * .85)) * (1 - np.maximum(concreto, asf))
-entulho = suave(15, 13, molhe) * (gz > 288)  # o molhe é de pedra, sem grama
+entulho = np.maximum(suave(15, 13, molhe), suave(24, 22, np.hypot(gx - FAROL[0], gz - FAROL[1]))) * (gz > 288)  # o molhe é de pedra, sem grama
 terra = np.maximum(terra, entulho * (1 - np.maximum(concreto, asf)))
-areia = areia * (1 - np.maximum(concreto, asf)) * (1 - .55 * terra)
+areia = areia * (1 - np.maximum(concreto, asf)) * (1 - .55 * terra) * (1 - entulho)
 terra *= 1 - areia
 mapa = np.dstack([concreto, asf, terra, areia])
 Image.fromarray((np.clip(mapa, 0, 1) * 255 + .5).astype("uint8"), "RGBA").save(f"{TEX}/porto_mapa.webp", lossless=True, exact=True, method=4)
@@ -375,7 +375,7 @@ lamp = np.zeros_like(ao)
 for t, x, y, z in postes:
     lamp += .95 * 64 / ((gx2 - x) ** 2 + (gz2 - z) ** 2 + 16) ** 1.5
 for x, z in torres:  # refletores altos: clarão largo no pátio
-    lamp += .55 * np.exp(-((gx2 - x) ** 2 + (gz2 - z) ** 2) / (2 * 21 ** 2))
+    lamp += .80 * np.exp(-((gx2 - x) ** 2 + (gz2 - z) ** 2) / (2 * 26 ** 2))
 for x, d_ in GUINDASTES:
     lamp += .6 * np.exp(-(((gx2 - x) / 11) ** 2 + ((gz2 - ZG) / 12) ** 2))
 for x in (168, 187, 206.5):
@@ -384,7 +384,9 @@ for x in (168, 187, 206.5):
 for i in range(5):
     for z in (240.6, 256.6):
         lamp += .7 * np.exp(-((gx2 - 173.6 - 6.2 * i) ** 2 / 6 + (gz2 - z) ** 2 / 4))
+lamp += .75 * suave(22, 6, np.abs(gz2 - 309)) * suave(18, 0, np.maximum(np.abs(gx2 - 316) - 62, 0))  # refletores das lanças sobre o navio
 lamp += .7 * np.exp(-((gx2 - 112) ** 2 + (gz2 - 262) ** 2) / 24)
+lamp += .45 * np.exp(-((gx2 - FAROL[0]) ** 2 + (gz2 - FAROL[1]) ** 2) / (2 * 15 ** 2))  # clarão da lanterna nas pedras do farol
 sombra = np.ones_like(ao)
 for g in gente:
     if abs(g[5] - float(altura(g[1], g[2]))) < .3:

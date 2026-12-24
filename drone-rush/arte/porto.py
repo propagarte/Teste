@@ -706,23 +706,26 @@ def mercado():
             with m.em(x, s * 3.4, .04, giro=180 if s < 0 else 0):  # o gelo se inclina para quem está no corredor
                 m.caixa(-1.9, -.55, 0, 1.9, .55, .80, "azulejo", "z", col=True)
                 m.caixa(-1.98, -.63, .80, 1.98, .63, .88, "aluminio", mini=True, col=True)
-                m.quad((-1.85, -.55, .94), (1.85, -.55, .94), (1.85, .55, 1.12), (-1.85, .55, 1.12), "gelo")
+                gelo = m.carta(3.7, 1.12)  # os peixes recebem a mesma luz do gelo em que estão
+                Q = [(-1.85, -.55), (1.85, -.55), (1.85, .55), (-1.85, .55)]
+                m.face([(a, b, .94 + (b + .55) / 1.1 * .18) for a, b in Q], "gelo", [(a + 1.85, b + .55) for a, b in Q], [(a + 1.85, b + .55) for a, b in Q], gelo)
                 m.quad((-1.9, .56, .88), (1.9, .56, .88), (1.9, .56, 1.12), (-1.9, .56, 1.12), "aluminio")
                 m.quad((1.9, .57, .88), (-1.9, .57, .88), (-1.9, .57, 1.12), (1.9, .57, 1.12), "aluminio")
                 with m.detalhe():
                     for j in range(16):  # peixes no gelo
                         px, py = -1.62 + .432 * (j % 8) + rng.uniform(-.05, .05), -.30 + .52 * (j // 8)
                         z = 1.03 + (py + .55) / 1.1 * .18 - .05
-                        c = CORES_P[int(rng.integers(0, 5))]
+                        c = ((.86, .88, .90), (.92, .50, .42), (.90, .78, .50), (.62, .74, .84), (.80, .82, .80))[int(rng.integers(0, 5))]
                         q = rng.uniform(.8, 1.15)
                         g = rng.uniform(-14, 14)
+                        lz = [(px + 1.85, py + .55)] * 3
                         m.tinta = (*c, 1)
                         with m.em(px, py, z, giro=g):
                             a, b, h = .10 * q, .24 * q, .05
                             T = [(0, -b, 0), (a, -.02, 0), (0, b * .8, 0), (-a, -.02, 0)]
                             for u, v in zip(T, T[1:] + T[:1]):
-                                m.face([u, v, (0, -.02, h)], "peixe", [(0, 0), (.1, 0), (0, .1)], [(.05, .05)] * 3, m.mini(), cores=[(*c, 1)] * 3)
-                            m.face([(0, b * .72, .02), (.08 * q, b * 1.15, .01), (-.08 * q, b * 1.15, .01)], "peixe", [(0, 0), (.1, 0), (0, .1)], [(.05, .05)] * 3, m.mini(), cores=[(*c, 1)] * 3)
+                                m.face([u, v, (0, -.02, h)], "peixe", [(0, 0), (.1, 0), (0, .1)], lz, gelo, cores=[(*c, 1)] * 3)
+                            m.face([(0, b * .72, .02), (.08 * q, b * 1.15, .01), (-.08 * q, b * 1.15, .01)], "peixe", [(0, 0), (.1, 0), (0, .1)], lz, gelo, cores=[(*c, 1)] * 3)
                         m.tinta = (1, 1, 1, 1)
                 m.torno([(.17, -.02), (.10, .10), (.03, .14), (0, .15)], "ferro_verde", 10, (0, 0, 2.5))
                 m.torno([(0, -.06), (.05, -.04), (.06, 0), (0, .05)], "luz", 8, (0, 0, 2.5))

@@ -315,59 +315,79 @@ func _tela_menu() -> Control:
 
 func _tela_pistas() -> Control:
 	var c := _tela()
-	c.add_child(_sombra_esq(900))
-	var v := _coluna(14)
+	c.add_child(_sombra_esq(1240))
+	var v := _coluna(18)
 	v.position = Vector2(96, 84)
-	v.custom_minimum_size.x = 520
 	c.add_child(v)
 	v.add_child(_rot("Corrida", 72, TXT, _f_t))
 	v.add_child(_rot("14 arcos contra o relógio. Seu melhor tempo vira um fantasma.", 21, FRA))
+	var g := _grade(v)
 	for i in Corrida.PISTAS.size():
 		var q: Dictionary = Corrida.PISTAS[i]
-		var b := _bt(q.nome, func(): pediu.emit("correr", i), 34, 74)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if i == 0:
-			_principal(b)
-		v.add_child(b)
-		var r := _rot("", 20, FRA)
-		v.add_child(r)
+		var r := _regiao(g, _bt(q.nome, func(): pediu.emit("correr", i), 34, 74), i == 0)
 		_atualizar.append(func():
 			var x = Config.d.recordes.get(q.id)
-			r.text = "%s   Recorde %s" % [q.sobre, Hud.relogio(x.tempo)] if x else "%s   Ainda sem recorde" % q.sobre)
-	v.add_child(_bt("Voltar", volta, 24, 56))
+			r.text = "%s\nRecorde %s" % [q.sobre, Hud.relogio(x.tempo)] if x else "%s\nAinda sem recorde" % q.sobre)
+	_volta_menu(v)
 	return c
+
+
+## Regiões em duas colunas: cabem todas na tela, com folga para as próximas.
+func _grade(v: VBoxContainer) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 20)
+	g.add_theme_constant_override("v_separation", 14)
+	v.add_child(g)
+	return g
+
+
+func _regiao(g: GridContainer, b: Button, primeira: bool) -> Label:
+	var q := _coluna(6)
+	b.custom_minimum_size.x = 396
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if primeira:
+		_principal(b)
+	q.add_child(b)
+	var r := _rot("", 19, FRA)
+	r.custom_minimum_size.x = 396
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	q.add_child(r)
+	g.add_child(q)
+	return r
+
+
+func _volta_menu(v: VBoxContainer) -> void:
+	var b := _bt("Voltar", volta, 24, 56)
+	b.custom_minimum_size.x = 220
+	b.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	v.add_child(b)
 
 
 ## Escolha da região para as partidas contra os sete pilotos virtuais.
 func _tela_partidas(tipo: String) -> Control:
 	var c := _tela()
-	c.add_child(_sombra_esq(980))
-	var v := _coluna(8)
-	v.position = Vector2(96, 44)
-	v.custom_minimum_size.x = 560
+	c.add_child(_sombra_esq(1240))
+	var v := _coluna(12)
+	v.position = Vector2(96, 40)
 	c.add_child(v)
 	v.add_child(_rot("Moedas" if tipo == "moedas" else "Battle Royale", 66, TXT, _f_t))
 	var t := _rot("90 segundos contra sete pilotos. Cada moeda volta depois de 7 segundos; vence quem juntar mais." if tipo == "moedas"
 		else "Oito drones num anel que encolhe. Quatro acertos derrubam um rival e as cargas verdes devolvem energia.", 20, FRA)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.custom_minimum_size.x = 560
+	t.custom_minimum_size.x = 812
 	v.add_child(t)
+	var g := _grade(v)
 	for i in Partida.lista().size():
 		var q: Dictionary = Partida.lista()[i]
-		var b := _bt(q.nome, func(): pediu.emit(tipo, i), 30, 60)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if i == 0:
-			_principal(b)
-		v.add_child(b)
-		var r := _rot("", 19, FRA)
-		v.add_child(r)
+		var r := _regiao(g, _bt(q.nome, func(): pediu.emit(tipo, i), 30, 60), i == 0)
 		_atualizar.append(func():
 			var x := int(Config.d.partidas.get("%s:%s" % [tipo, q.nome], 0))
 			var e := "Ainda sem recorde" if tipo == "moedas" else "Ainda sem vitória"
 			if x > 0:
 				e = "Seu melhor: %d moedas" % x if tipo == "moedas" else ("1 vitória" if x == 1 else "%d vitórias" % x)
-			r.text = "%s   %s" % [q.sobre, e])
-	v.add_child(_bt("Voltar", volta, 24, 54))
+			r.text = "%s\n%s" % [q.sobre, e])
+	_volta_menu(v)
 	return c
 
 

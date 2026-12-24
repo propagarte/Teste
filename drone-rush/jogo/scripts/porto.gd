@@ -464,7 +464,7 @@ func _monta_farol() -> void:
 	_farol = Node3D.new()
 	_farol.position = p
 	add_child(_farol)
-	var cone := Festival._cone(150.0, 0.5, 9.0)
+	var cone := Festival._cone(190.0, 0.7, 11.0)
 	cone.surface_set_material(0, Materiais._sh("feixe", {t_ruido = Materiais.tex("ruido")}))
 	for s in 2:
 		var m := MeshInstance3D.new()
@@ -484,7 +484,7 @@ func atualiza(cam: Vector3, dt: float) -> void:
 	if _farol.visible:
 		_farol.rotation.y = fposmod(_farol.rotation.y + dt * 0.55, TAU)
 		for m in _feixe:
-			m.set_instance_shader_parameter("cor", Color(1.0, 0.90, 0.68, 0.55 * noite))
+			m.set_instance_shader_parameter("cor", Color(1.0, 0.90, 0.68, 1.7 * noite))
 	if dentro != (dist < (150.0 if dentro else 135.0)):
 		mostra(not dentro)
 	if not dentro:

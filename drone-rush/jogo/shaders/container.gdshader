@@ -9,13 +9,20 @@ uniform sampler2D t_ruido : filter_linear_mipmap, repeat_enable;
 uniform sampler2D t_marcas : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float metros = 3.0;
 uniform float cais = 0.9;
+global uniform float g_lampada;
+uniform sampler2D t_patio : filter_linear, repeat_disable; // luz dos refletores, pintada no mapa do chão
+uniform vec4 area_patio = vec4(40.0, 160.0, 420.0, 300.0);
+varying float refletor;
 varying vec3 mundo;
 varying vec3 raio;
 varying flat vec4 copia;
 
 void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	raio = clarao(mundo, normalize(mat3(MODEL_MATRIX) * NORMAL));
+	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	raio = clarao(mundo, n);
+	float l = textureLod(t_patio, (mundo.xz - area_patio.xy) / area_patio.zw, 0.0).g;
+	refletor = l * l * (0.70 + 0.45 * n.y + 0.16 * n.x) * smoothstep(-2.0, 7.0, mundo.y + 3.0);
 	copia = INSTANCE_CUSTOM;
 }
 
@@ -48,5 +55,5 @@ void fragment() {
 	SPECULAR = 0.45;
 	AO = mix(orm.r, 1.0, liso) * mix(0.62, 1.0, smoothstep(cais - 0.2, cais + 2.0, mundo.y));
 	AO_LIGHT_AFFECT = 0.2;
-	EMISSION = c * raio;
+	EMISSION = c * raio + c * refletor * vec3(1.0, 0.76, 0.50) * 1.5 * g_lampada;
 }

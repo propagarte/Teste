@@ -43,8 +43,9 @@ MATERIAIS = {
     "zinco_velho": ("worn_corrugated_iron", (112, 108, 104), 0, 1.0, .9),
     # Porto Azul
     "cais": ("concrete_floor_worn_001", (142, 138, 129), 0, 1.0, 1.0),
-    "chapa_navio": ("blue_metal_plate", (168, 168, 168), 0, .85, 1.0),
+    "chapa_navio": ("blue_metal_plate", (168, 168, 168), 0, .55, 1.0),
 }
+CINZA = {"chapa_navio"}  # a tinta quem dá é o jogo: da foto ficam só as emendas, os riscos e a ferrugem
 CHAO = ["grama", "pedra_rua", "laje_pedra", "terra", "areia", "cais", "asfalto_gasto"]  # as duas últimas só no Porto Azul
 
 
@@ -101,6 +102,8 @@ def converte(pasta, nome):
     h = quadrado(alt)[..., 0] if alt is not None else c.mean(2)
     lo, hi = np.percentile(h, 1), np.percentile(h, 99)
     h = np.clip((h - lo) / max(hi - lo, 1e-3), 0, 1)
+    if nome in CINZA:
+        c = np.repeat((c @ np.array([.3, .4, .3]))[..., None], 3, axis=2)
     if media is not None:  # a paleta do jogo manda na média; a fotografia manda na variação
         m = np.array(media) / 255
         c = m * (1 + (c / np.maximum(c.mean((0, 1)), .02) - 1) * contraste)

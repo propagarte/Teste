@@ -112,20 +112,20 @@ const TAB := {
 	"trilho": {t = "metal", m = 1.0, c = Color(0.42, 0.39, 0.37), met = 0.9, r = 0.75, n = 0.3},
 	"tapete": {t = "tecido", m = 0.5, c = Color(0.34, 0.06, 0.07), n = 1.6},
 	# Porto Azul
-	"azul_guindaste": {t = "chapa_navio", m = 3.0, c = Color(0.045, 0.23, 0.62), r = 0.85, s = 0.45},
-	"branco_guindaste": {t = "chapa_navio", m = 3.0, c = Color(0.92, 0.93, 0.95), r = 0.85, s = 0.5},
-	"amarelo_rtg": {t = "chapa_navio", m = 3.0, c = Color(0.98, 0.56, 0.04), r = 0.85, s = 0.5},
-	"casco": {t = "chapa_navio", m = 5.0, c = Color(0.035, 0.15, 0.42), r = 0.85, s = 0.5},
+	"azul_guindaste": {pt = 1.5, t = "chapa_navio", m = 3.0, c = Color(0.045, 0.23, 0.62), r = 0.85, s = 0.45},
+	"branco_guindaste": {pt = 1.5, t = "chapa_navio", m = 3.0, c = Color(0.92, 0.93, 0.95), r = 0.85, s = 0.5},
+	"amarelo_rtg": {pt = 1.5, t = "chapa_navio", m = 3.0, c = Color(0.98, 0.56, 0.04), r = 0.85, s = 0.5},
+	"casco": {pt = 1.5, t = "chapa_navio", m = 5.0, c = Color(0.035, 0.15, 0.42), r = 0.85, s = 0.5},
 	"casco_fundo": {t = "chapa_navio", m = 4.0, c = Color(0.36, 0.045, 0.030), s = 0.8},
-	"conves": {t = "chapa_navio", m = 4.0, c = Color(0.36, 0.13, 0.085), r = 1.1, s = 0.7},
-	"navio_branco": {t = "chapa_navio", m = 5.0, c = Color(0.95, 0.96, 0.98), r = 0.8, s = 0.45},
-	"cinza_navio": {t = "metal", m = 1.0, c = Color(0.42, 0.44, 0.47), r = 0.9, s = 0.4},
-	"laranja": {t = "metal", m = 1.0, c = Color(0.86, 0.20, 0.02), r = 0.7, n = 0.2},
-	"concreto_mar": {t = "concreto", m = 3.0, c = Color(0.80, 0.80, 0.74), n = 1.5, s = 1.0},
+	"conves": {pt = 1.5, t = "chapa_navio", m = 4.0, c = Color(0.36, 0.13, 0.085), r = 1.1, s = 0.7},
+	"navio_branco": {pt = 1.5, t = "chapa_navio", m = 5.0, c = Color(0.95, 0.96, 0.98), r = 0.8, s = 0.45},
+	"cinza_navio": {pt = 1.5, t = "metal", m = 1.0, c = Color(0.42, 0.44, 0.47), r = 0.9, s = 0.4},
+	"laranja": {pt = 1.5, t = "metal", m = 1.0, c = Color(0.86, 0.20, 0.02), r = 0.7, n = 0.2},
+	"concreto_mar": {pt = 0.7, t = "concreto", m = 3.0, c = Color(0.80, 0.80, 0.74), n = 1.5, s = 1.0},
 	"palha": {t = "tecido", m = 0.9, c = Color(0.50, 0.37, 0.17), n = 2.4, s = 0.4},
 	"vela": {t = "tecido", m = 0.4, c = Color(0.90, 0.90, 0.87)},
 	"gelo": {t = "reboco", m = 0.45, c = Color(0.86, 0.95, 1.0), r = 0.45, n = 1.8, v = 0.4},
-	"peixe": {t = "metal", m = 0.2, cv = 1.0, r = 0.35, n = 0.3, met = 0.35, v = 0.6},
+	"peixe": {t = "metal", m = 0.2, cv = 1.0, r = 0.30, n = 0.3, met = 0.0, v = 0.6},
 	"caixa_plastica": {t = "metal", m = 0.5, cv = 1.0, r = 0.8, n = 0.1},
 	"rede": {t = "tecido", m = 0.22, c = Color(0.045, 0.17, 0.12), n = 2.4},
 	"azul_porto": {t = "metal", m = 1.0, c = Color(0.03, 0.16, 0.42), r = 0.8, n = 0.2},
@@ -198,7 +198,7 @@ static func _cria(nome: String, luz: String) -> Material:
 			m.albedo_texture = tex("porto_placas")
 			m.roughness = 0.45
 			return m
-		"container_porto": return _sh("container", {t_cor = tex("container_cor"), t_normal = tex("container_normal"), t_orm = tex("container_orm"), t_ruido = tex("ruido"), t_marcas = tex("porto_marcas")})
+		"container_porto": return _sh("container", {t_cor = tex("container_cor"), t_normal = tex("container_normal"), t_orm = tex("container_orm"), t_ruido = tex("ruido"), t_marcas = tex("porto_marcas"), t_patio = tex("porto_luz")})
 		"gaivota": return _sh("gaivota")
 		"janela_navio":
 			return _sh("superficie", {t_cor = tex("metal_cor"), t_normal = tex("metal_normal"), t_orm = tex("metal_orm"), cor = Color(0.02, 0.03, 0.04), relevo = 0.0,
@@ -281,6 +281,9 @@ static func _cria(nome: String, luz: String) -> Material:
 		metros = m if m is Vector2 else Vector2(m, m), cor = q.get("c", Color.WHITE), tingir = q.get("k", 0), sujeira = q.get("s", 0.0),
 		rugosidade = q.get("r", 1.0), relevo = q.get("n", 1.0), metalico = q.get("met", 0.0), verniz = q.get("v", 0.0),
 	}
+	if q.has("pt"):
+		p.patio = q.pt
+		p.t_patio = tex("porto_luz")
 	if q.has("cv"):
 		p.usa_cor_vertice = q.cv
 	if q.has("ganho"):

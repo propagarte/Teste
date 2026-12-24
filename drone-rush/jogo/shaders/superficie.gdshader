@@ -22,16 +22,26 @@ uniform float verniz = 0.0;
 uniform vec3 emissao : source_color = vec3(0.0);
 uniform float emissao_noite = 0.0;
 uniform float usa_cor_vertice = 0.0;
+uniform float patio = 0.0; // Porto Azul: a luz dos refletores vem do mapa do chão
+uniform sampler2D t_patio : hint_default_black, filter_linear, repeat_disable;
+uniform vec4 area_patio = vec4(40.0, 160.0, 420.0, 300.0);
 instance uniform vec3 cor_parede : source_color, instance_index(0) = vec3(1.0);
 instance uniform vec3 cor_tinta : source_color, instance_index(1) = vec3(1.0);
 instance uniform float lampada : instance_index(2) = 1.0;
 
 varying vec3 mundo;
 varying vec3 raio;
+varying float refletor;
 
 void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	raio = clarao(mundo, normalize(mat3(MODEL_MATRIX) * NORMAL));
+	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	raio = clarao(mundo, n);
+	refletor = 0.0;
+	if (patio > 0.0) {
+		float l = textureLod(t_patio, (mundo.xz - area_patio.xy) / area_patio.zw, 0.0).g;
+		refletor = l * l * smoothstep(46.0, 14.0, mundo.y) * (0.62 + 0.38 * n.y) * patio;
+	}
 }
 
 void fragment() {
@@ -67,5 +77,5 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = 0.08;
 	EMISSION = c * luz.g * vec3(1.0, 0.60, 0.27) * 1.9 * mix(0.30, 1.0, g_lampada) * lampada;
 	EMISSION += c * neon * 3.2 * mix(0.25, 1.0, g_lampada);
-	EMISSION += emissao * mix(1.0, g_lampada, emissao_noite) + c * raio * luz.r;
+	EMISSION += emissao * mix(1.0, g_lampada, emissao_noite) + c * raio * luz.r + c * refletor * vec3(1.0, 0.74, 0.46) * g_lampada;
 }
