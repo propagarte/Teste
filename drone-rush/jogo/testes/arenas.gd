@@ -9,6 +9,7 @@ const LUGARES := [
 	{nome = "Festival Aurora", sobre = "Em volta do palco e da roda-gigante.", centro = [0, 0, -312], raio = 62.0, niveis = [4.6, 9.0, 14.5, 21.0]},
 	{nome = "Distrito Neon", sobre = "Avenidas, galeria e passarela entre as torres.", centro = [268, 0, -300], raio = 66.0, niveis = [4.4, 9.5, 16.0, 24.0]},
 	{nome = "Vale dos Trilhos", sobre = "Estação, oficina e viaduto sobre o córrego.", centro = [-258, 6.6, 0], raio = 62.0, niveis = [2.4, 7.0, 12.0, 18.0]},
+	{nome = "Porto Azul", sobre = "Entre contêineres, guindastes e o navio.", centro = [300, 0.9, 262], raio = 66.0, niveis = [3.0, 8.0, 14.5, 21.5]},
 ]
 
 
@@ -21,6 +22,7 @@ func _ready() -> void:
 	while not j.pronto:
 		await get_tree().process_frame
 	j.mundo.vale.mostra(false)
+	j.mundo.porto.mostra(false)
 	for i in 4:
 		await get_tree().physics_frame
 	var esp: PhysicsDirectSpaceState3D = j.get_world_3d().direct_space_state
@@ -29,6 +31,13 @@ func _ready() -> void:
 	for m in [[j.mundo.vale._linha, 0.0, 6.2], [j.mundo.neon._linha, 8.0, 19.0]]:
 		for k in m[0].size() - 1:
 			trilhos.append([m[0][k], m[0][k + 1], m[1], m[2]])
+	# no Porto, o circuito das carretas e o caminho das cargas dos guindastes também
+	var volta: PackedVector3Array = j.mundo.porto._volta
+	for k in volta.size():
+		trilhos.append([volta[k], volta[(k + 1) % volta.size()], -1.0, 6.0])
+	var cargas := []
+	for g in j.mundo.porto._guindastes:
+		cargas.append(AABB(Vector3(g.x - 8.0, 0, g.terra - 3.5), Vector3(16, 26, g.mar - g.terra + 7.0)))
 	# copas de árvore não têm colisão, mas moeda escondida em folha não serve: [centro, raio, base, topo]
 	var copas := []
 	for a in j.mundo.d.arvores:
@@ -57,6 +66,8 @@ func _ready() -> void:
 					if trilhos.any(func(t): return _perto(p, t)):
 						continue
 					if copas.any(func(t): return p.y > t[2] - 0.8 and p.y < t[3] + 0.8 and Partida._plano(p, t[0]) < t[1] + 0.6):
+						continue
+					if cargas.any(func(t): return t.has_point(p)):
 						continue
 					q.transform = Transform3D(Basis(), p)
 					q.motion = Vector3.ZERO

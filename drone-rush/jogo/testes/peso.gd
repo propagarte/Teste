@@ -5,6 +5,8 @@ const VISTAS := {
 	"ponte": [Vector3(0, 9, -112), Vector3(0, 5, -200)], "festival": [Vector3(0, 9, -285), Vector3(0, 7, -352)], "atras": [Vector3(-22, 9, -374), Vector3(30, 4, -300)], "publico": [Vector3(0, 4, -322), Vector3(0, 1, -300)],
 	"roda": [Vector3(34, 14, -262), Vector3(70, 10, -310)], "neon": [Vector3(236, 5, -298), Vector3(300, 4, -300)], "neon_alto": [Vector3(205, 66, -215), Vector3(290, 0, -300)],
 	"vale": [Vector3(-236, 11, 3), Vector3(-236, 9, 40)], "vale_alto": [Vector3(-215, 40, -40), Vector3(-280, 8, 30)], "vale_trem": [Vector3(-292, 11, 60), Vector3(-270, 8, 40)], "vale_mata": [Vector3(-330, 14, -40), Vector3(-370, 10, 40)],
+	"porto": [Vector3(141.8, 6, 181), Vector3(190, 4, 260)], "porto_alto": [Vector3(150, 62, 190), Vector3(262, 0, 300)], "porto_cais": [Vector3(262, 9, 289), Vector3(330, 12, 290)], "porto_mercado": [Vector3(156, 4, 248.6), Vector3(190, 3, 249)],
+	"porto_praia": [Vector3(128, 7, 300), Vector3(70, 1, 270)], "porto_navio": [Vector3(228, 16, 352), Vector3(318, 12, 306)], "porto_volta": [Vector3(300, 14, 380), Vector3(280, 8, 270)],
 	"vale_chega": [Vector3(-150, 18, -14), Vector3(-300, 6, 10)], "vale_corrego": [Vector3(-312, 5.5, 74), Vector3(-304, 6, 20)],
 }
 func _ready() -> void:

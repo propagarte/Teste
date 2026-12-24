@@ -102,7 +102,7 @@ def tunel():
     for i in range(5):  # lâmpadas de obra
         a = -9.6 + 4.8 * i
         m.torno([(0, -.10), (.05, -.06), (.05, .0), (0, .03)], "luz", 6, (a, .0, CH - .16))
-        m.luzes.append(((a, 0, CH - .45), 30))
+        m.luzes.append(((a, 0, CH - .45), 110))
     volume(m, -x, -y, 0, x, y, CH)
     return m
 
@@ -354,7 +354,7 @@ def navio():
             m.quad(*(q if s < 0 else [q[1], q[0], q[3], q[2]]), "casco", col=True)
             m.quad(*([q[1], q[0], q[3], q[2]] if s < 0 else q), "navio_branco")
         with m.em(0, 0, 0, giro=90 * s):
-            placa(m, "navio", s * 24.0, -B - .05, 6.0, 13.5, False)
+            placa(m, "navio", s * 22.0, -B - .17, 6.0, 13.5, False)
             placa(m, "calado", s * 14.0, -B - .16, 1.7, .55, False)
         with m.detalhe():
             corrimao(m, (s * 11.7, -69, ZD), (s * 11.7, 49.5, ZD), mat="cinza_navio", passo=3.2)
@@ -680,8 +680,8 @@ def mercado():
         agua_lisa(m, (-L / 2 + 2, 0, H + R + 1.15), (L / 2 - 2, 0, H + R + 1.15), (0, s, -.40), 2.0, "zinco_velho", .04, "branco", "branco")
         for i in range(14):
             x0, x1 = -L / 2 + 2 + 28 * i / 14, -L / 2 + 4 + 28 * i / 14
-            q = [(x0 + .06, s * k0, zc), (x1 - .06, s * k0, zc), (x1 - .06, s * k0, zc + .95), (x0 + .06, s * k0, zc + .95)]
-            m.quad(*(q if s < 0 else [q[1], q[0], q[3], q[2]]), "vidro")
+            for k in (.18, .42, .66):  # venezianas: a luz entra pelo alto
+                m.caixa(x0 + .05, s * k0 - .06, zc + k, x1 - .05, s * k0 + .06, zc + k + .03, "branco", "xX", mini=True)
             m.caixa(x0 - .05, s * k0 - .05, zc, x0 + .05, s * k0 + .05, zc + .95, "branco", mini=True)
     for x in (-L / 2 + 2, L / 2 - 2):
         q = [(x, k0, zc), (x, -k0, zc), (x, -k0, zc + .95), (x, 0, zc + 1.5), (x, k0, zc + .95)]
@@ -703,7 +703,7 @@ def mercado():
             x = -9.3 + 6.2 * i
             if abs(x) < 1:
                 continue
-            with m.em(x, s * 3.4, .04, giro=0 if s < 0 else 180):
+            with m.em(x, s * 3.4, .04, giro=180 if s < 0 else 0):  # o gelo se inclina para quem está no corredor
                 m.caixa(-1.9, -.55, 0, 1.9, .55, .80, "azulejo", "z", col=True)
                 m.caixa(-1.98, -.63, .80, 1.98, .63, .88, "aluminio", mini=True, col=True)
                 m.quad((-1.85, -.55, .94), (1.85, -.55, .94), (1.85, .55, 1.12), (-1.85, .55, 1.12), "gelo")
@@ -727,7 +727,7 @@ def mercado():
                 m.torno([(.17, -.02), (.10, .10), (.03, .14), (0, .15)], "ferro_verde", 10, (0, 0, 2.5))
                 m.torno([(0, -.06), (.05, -.04), (.06, 0), (0, .05)], "luz", 8, (0, 0, 2.5))
                 m.tubo((0, 0, 2.6), (0, 0, H - .1), .01, .01, "ferro", 3, mini=True)
-                m.luzes.append((m.P((0, 0, 2.3)), 70))
+                m.luzes.append((m.P((0, 0, 2.3)), 170))
                 placa(m, "precos", 0, .30, 2.05, 1.1)
     volume(m, -L / 2, -P / 2, 0, L / 2, P / 2, H + 2)
     return m

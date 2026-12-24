@@ -1,12 +1,13 @@
 class_name Clima
 extends Node3D
-## Céu, sol, névoa e exposição. No modo automático, o entardecer da vila vira noite a caminho do Festival.
+## Céu, sol, névoa e exposição. No modo automático, o entardecer da vila vira noite a caminho do Festival e sol alto a caminho do Porto Azul.
 
 const AUTO := 0
 const NOMES := ["Automática", "Entardecer", "Noite", "Manhã"]
 const Q := {
 	"tarde": {sol = Vector3(-0.90, 0.205, 0.33), cor = Color(1.0, 0.72, 0.46), forca = 2.7, noite = 0.0, quente = 1.0, lamp = 0.42, nevoa = Color(0.70, 0.58, 0.55), dens = 0.0010, amb = 1.0, exp = 1.0},
 	"noite": {sol = Vector3(0.45, 0.50, -0.55), cor = Color(0.52, 0.64, 1.0), forca = 0.20, noite = 1.0, quente = 1.0, lamp = 1.0, nevoa = Color(0.050, 0.055, 0.095), dens = 0.0016, amb = 1.0, exp = 1.25},
+	"porto": {sol = Vector3(-0.44, 0.66, -0.46), cor = Color(1.0, 0.94, 0.85), forca = 2.45, noite = 0.0, quente = 0.0, lamp = 0.10, nevoa = Color(0.63, 0.75, 0.87), dens = 0.0006, amb = 1.0, exp = 0.95},
 	"manha": {sol = Vector3(0.52, 0.60, 0.42), cor = Color(1.0, 0.95, 0.86), forca = 2.3, noite = 0.0, quente = 0.0, lamp = 0.10, nevoa = Color(0.66, 0.75, 0.84), dens = 0.0008, amb = 1.0, exp = 0.95},
 }
 
@@ -20,6 +21,7 @@ var _expo := 1.0
 var _olho := 1.0
 var _modo := -1
 var _kn := -1.0
+var _kp := -1.0
 var _ang := 9.0
 var _alcance := 100.0
 
@@ -94,15 +96,19 @@ func atualiza(pos: Vector3, forca := false) -> void:
 	if modo == AUTO:
 		k = maxf(k, kn) # no Distrito Neon é sempre noite, venha de onde vier
 	k = snappedf(k, 0.01)
+	var kp := snappedf(smoothstep(88.0, 8.0, Porto.distancia(pos)), 0.01) if modo == AUTO else 0.0
 	var dc := Neon.CENTRO - pos
 	var ang := snappedf(atan2(dc.z, dc.x), 0.08)
-	if modo == _modo and is_equal_approx(k, _k) and is_equal_approx(kn, _kn) and is_equal_approx(ang, _ang) and not forca:
+	if modo == _modo and is_equal_approx(k, _k) and is_equal_approx(kn, _kn) and is_equal_approx(kp, _kp) and is_equal_approx(ang, _ang) and not forca:
 		return
 	_ang = ang
 	_kn = kn
+	_kp = kp
 	_modo = modo
 	_k = k
 	var a: Dictionary = Q[["tarde", "tarde", "noite", "manha"][modo]]
+	if kp > 0.0:
+		a = _mistura(a, Q.porto, kp)
 	var b: Dictionary = Q.noite if modo == AUTO else a
 	noite = lerpf(a.noite, b.noite, k)
 	lampada = lerpf(a.lamp, b.lamp, k)
@@ -136,6 +142,17 @@ func atualiza(pos: Vector3, forca := false) -> void:
 	RenderingServer.global_shader_parameter_set("g_sol", (u.sol as Vector3).normalized())
 	RenderingServer.global_shader_parameter_set("g_noite", noite)
 	RenderingServer.global_shader_parameter_set("g_lampada", lampada)
+
+
+## Meio-termo entre dois momentos do dia: o sol percorre o céu de um ao outro.
+static func _mistura(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
+	var r := {}
+	for c in a:
+		if a[c] is Vector3:
+			r[c] = (a[c] as Vector3).normalized().slerp((b[c] as Vector3).normalized(), k)
+		else:
+			r[c] = lerp(a[c], b[c], k)
+	return r
 
 
 ## Como a câmera de um drone real, a exposição abre devagar ao entrar numa casa e fecha ao sair.

@@ -282,7 +282,7 @@ func _tela_menu() -> Control:
 	v.custom_minimum_size.x = 430
 	c.add_child(v)
 	v.add_child(_rot("DRONE RUSH", 96, TXT, _f_t))
-	var s := _rot("Vila do Sol, Festival Aurora, Distrito Neon e Vale dos Trilhos", 23, FRA)
+	var s := _rot("Vila do Sol, Festival Aurora, Distrito Neon, Vale dos Trilhos e Porto Azul", 23, FRA)
 	v.add_child(s)
 	var e := Control.new()
 	e.custom_minimum_size.y = 22
@@ -628,8 +628,8 @@ var pos_drone := Vector3.ZERO
 var rumo_drone := 0.0
 
 func _desenha_mapa(m: TextureRect) -> void:
-	var esc := minf(m.size.x / 960.0, m.size.y / 640.0)
-	var o := (m.size - Vector2(960, 640) * esc) * 0.5
+	var esc := minf(m.size.x / 960.0, m.size.y / 960.0)
+	var o := (m.size - Vector2(960, 960) * esc) * 0.5
 	var ponto := func(p: Vector3) -> Vector2: return o + Vector2(p.x + 480.0, p.z + 480.0) * esc
 	for i in lugares.size():
 		if lugares[i].has("so_corrida"):

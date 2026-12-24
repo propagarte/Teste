@@ -79,7 +79,7 @@ func _monta_roda(p: Vector3) -> void:
 		_gondolas.append(g)
 
 
-func _cone(comp: float, r0: float, r1: float) -> ArrayMesh:
+static func _cone(comp: float, r0: float, r1: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 20

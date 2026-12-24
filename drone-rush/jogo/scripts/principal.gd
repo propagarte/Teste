@@ -5,7 +5,8 @@ extends Node3D
 const AQUECE := [[Vector3(0, 6, 24), Vector3(0, 3, -20)], [Vector3(0, 1.8, -37), Vector3(0.6, 1.4, -41)], [Vector3(-20, 5, -125), Vector3(0, 0, -160)], [Vector3(0, 9, -285), Vector3(0, 8, -352)],
 	[Vector3(-24, 10, -376), Vector3(40, 10, -310)], [Vector3(1.5, 3.4, -343), Vector3(0, 2.6, -352)],
 	[Vector3(186, 5, -300), Vector3(290, 8, -300)], [Vector3(284, 14, -262), Vector3(330, 6, -330)], [Vector3(246, 3, -318), Vector3(246, 3, -340)], [Vector3(202, 3, -280), Vector3(202, 2, -250)],
-	[Vector3(-236, 12, 6), Vector3(-236, 9, 30)], [Vector3(-262, 9.5, 46), Vector3(-262, 8.5, 38)], [Vector3(-300, 4, 62), Vector3(-306, 4, 36)]]
+	[Vector3(-236, 12, 6), Vector3(-236, 9, 30)], [Vector3(-262, 9.5, 46), Vector3(-262, 8.5, 38)], [Vector3(-300, 4, 62), Vector3(-306, 4, 36)],
+	[Vector3(142, 6, 181), Vector3(190, 4, 250)], [Vector3(176, 3, 248.6), Vector3(190, 2, 249)], [Vector3(258, 9, 283), Vector3(340, 8, 270)], [Vector3(100, 5, 330), Vector3(110, 1, 268)]]
 const LUGARES := [
 	{nome = "Rua da Varanda", p = Vector3(0, 5, 23), r = 0.0},
 	{nome = "Praça da Igreja", p = Vector3(24, 7, 3), r = -PI / 2},
@@ -13,6 +14,7 @@ const LUGARES := [
 	{nome = "Festival Aurora", p = Vector3(0, 6, -238), r = 0.0},
 	{nome = "Distrito Neon", p = Vector3(160, 6.5, -299.5), r = -PI / 2},
 	{nome = "Vale dos Trilhos", p = Vector3(-236, 10.8, 3), r = PI},
+	{nome = "Porto Azul", p = Vector3(141.8, 5.8, 181), r = PI + 0.146},
 	{nome = "Viaduto do Vale", p = Vector3(-297, 10.0, 44.3), r = -PI / 2, so_corrida = true},
 ]
 const ARCOS_TREINO := [[0, 5.0, 12, 2.1], [0, 5.4, 1, 2.1], [0, 5.8, -10, 2.1]]
@@ -90,7 +92,7 @@ func _ready() -> void:
 	camera.drone = drone
 	camera.mundo = mundo
 	for i in Corrida.PISTAS.size():
-		var c := _nova_corrida([mundo.d.arcos, mundo.neon.d.arcos, mundo.vale.d.arcos][i], Corrida.PISTAS[i].id)
+		var c := _nova_corrida([mundo.d.arcos, mundo.neon.d.arcos, mundo.vale.d.arcos, mundo.porto.d.arcos][i], Corrida.PISTAS[i].id)
 		c.passou.connect(_passou)
 		c.terminou.connect(_fim_corrida)
 		corridas.append(c)
@@ -534,6 +536,7 @@ func _travessia(tipo: String, total: int) -> void:
 		"neon_portico": "Bem-vindo ao Distrito Neon", "neon_galeria": "Pela galeria", "neon_atrio": "Pelo vão da torre", "neon_mercado": "Por dentro do mercado", "neon_estacionamento": "Pelo estacionamento",
 		"neon_estacao": "Pela estação do monotrilho", "neon_passarela": "Pela passarela", "neon_viaduto": "Por baixo do viaduto"}
 	nomes.merge(Vale.NOMES)
+	nomes.merge(Porto.NOMES)
 	hud.diz(nomes.get(tipo, "Casa atravessada"), "%d de %d travessias" % [total, mundo.construcoes])
 	Sons.toca("centro", 1.0, 0.7)
 	Comandos.vibra(0.5, 0.08)
@@ -544,6 +547,8 @@ func _nome_area(p: Vector3) -> String:
 		return "Distrito Neon"
 	if p.x < -160.0:
 		return "Vale dos Trilhos"
+	if p.z > 160.0:
+		return "Porto Azul"
 	return "Festival Aurora" if p.z < -206.0 else ("Canal da Ponte" if p.z < -122.0 else "Vila do Sol")
 
 
@@ -559,6 +564,7 @@ func _physics_process(dt: float) -> void:
 	partida.passo(dt)
 	mundo.neon.fisica(p, dt)
 	mundo.vale.fisica(dt)
+	mundo.porto.fisica(dt)
 	arcos_treino.passo(p, drone.rumo, dt)
 	if modo == "treino" and treino.etapa >= 0:
 		treino.passo(drone, dt)
@@ -585,13 +591,14 @@ func _process(dt: float) -> void:
 	if not get_tree().paused:
 		clima.atualiza(p)
 		clima.adapta_olho(camera.dentro, dt)
+		mundo.noite = clima.noite
 		mundo.atualiza(p, dt)
 		mundo.lampadas(clima.lampada)
 		mundo.festival.atualiza(p, dt, clima.noite)
 		drone.farol(clima.noite if drone.ativo else 0.0)
 	var som_neon := 0.0 if get_tree().paused else 0.62 * mundo.neon.peso
 	_cidade.volume_linear = move_toward(_cidade.volume_linear, som_neon, dt)
-	_vila.volume_linear = move_toward(_vila.volume_linear, 0.0 if get_tree().paused else 0.55 * smoothstep(-175.0, -95.0, p.z) * smoothstep(230.0, 150.0, p.x) * lerpf(0.4, 1.0, smoothstep(-260.0, -150.0, p.x)), dt)
+	_vila.volume_linear = move_toward(_vila.volume_linear, 0.0 if get_tree().paused else 0.55 * smoothstep(-175.0, -95.0, p.z) * smoothstep(230.0, 150.0, p.x) * lerpf(0.4, 1.0, smoothstep(-260.0, -150.0, p.x)) * smoothstep(260.0, 130.0, p.z), dt)
 	_adapta(dt)
 
 

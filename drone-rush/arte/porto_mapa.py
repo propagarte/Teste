@@ -83,10 +83,13 @@ ALT[0][0] = ALT[0][8] = 0
 pilhas(nx, nz, ALT, MAR + 8.6 + 1.46)
 n_carga = len(conts)
 # avulsos: carretas paradas sob os guindastes e contêineres no chão
-carretas = [[282.4, 285.6, 90, 1], [322.6, 291.8, -90, 1], [352.0, 285.6, 90, 0], [252.0, 291.8, -90, 1]]
+# as duas primeiras recebem o contêiner que o guindaste leva e traz
+carretas = [[GUINDASTES[0][0] - .85, 285.6, 90, 0], [GUINDASTES[1][0] + .85, 291.8, -90, 0], [352.0, 285.6, 90, 0], [252.0, 291.8, -90, 1]]
+carga_terra = [[285.6, CAIS + 1.44], [291.8, CAIS + 1.44]]
+carga_mar = [[round(nz[1], 2), round(MAR + 8.6 + 1.46 + ALT[b][1] * CH + .02, 2)] for b in (1, 4)]
 for x, z, g, cheia in carretas:
     if cheia:
-        carga(x + (1.1 if g > 0 else -1.1), CAIS + 1.43, z)
+        carga(x + (.85 if g > 0 else -.85), CAIS + 1.44, z)
 for x, z in ((372.0, 276.4), (385.0, 276.4), (246.0, 276.0)):
     carga(x, CAIS + .02, z)
     blocos.append([x, round(CAIS + CH / 2, 2), z, CL, CH, CW])
@@ -116,7 +119,7 @@ AZUL, VERM, VERDE, OCRE, TURQ = (.03, .20, .48), (.55, .05, .035), (.04, .28, .1
 barcos = [["porto_pesqueiro", 169.9, 271.5, 0, AZUL], ["porto_pesqueiro", 182.1, 274.5, 180, VERM], ["porto_pesqueiro", 189.9, 270.5, 0, VERDE], ["porto_pesqueiro", 202.1, 278.0, 180, OCRE], ["porto_pesqueiro", 162.2, 276, 180, TURQ],
           ["porto_veleiro", 209.9, 270, 0, AZUL], ["porto_veleiro", 214.5, 279.5, 12, VERM], ["porto_veleiro", 160.8, 295, 60, VERDE], ["porto_veleiro", 186.4, 309, 105, AZUL], ["porto_veleiro", 150.4, 318, 40, OCRE],
           ["barco", 192.6, 283.5, 20, VERM], ["barco_cabine", 173.3, 284.4, 160, AZUL], ["barco", 207.0, 303, 70, VERDE], ["barco", 100.5, 338, 100, OCRE], ["barco_cabine", 66, 352, 200, TURQ]]
-boias = [[300, 408, VERM], [338, 392, VERDE], [352, 424, VERM], [232, 352, VERDE]]
+boias = [[300, 410, VERM], [368, 392, VERDE], [368, 437, VERM], [232, 352, VERDE]]
 
 # ---------------------------------------------------------------- mapa de materiais: R concreto, G asfalto, B terra, A areia
 gx, gz = np.meshgrid(X0 + (np.arange(W) + .5) / PX, Z0 + (np.arange(H) + .5) / PX)
@@ -148,6 +151,8 @@ areia = np.maximum(areia, (alt < MAR + .4) * 1.0)
 concreto = np.maximum(piso, topo_molhe) * (1 - asf)
 asf = asf * (1 - topo_molhe)
 terra = np.maximum(trilha * .95, np.maximum(suave(1.4, .4, dist_casa + borda) * .6, suave(5.4, 3.6, estrada + borda * 1.4) * .85)) * (1 - np.maximum(concreto, asf))
+entulho = suave(15, 13, molhe) * (gz > 288)  # o molhe é de pedra, sem grama
+terra = np.maximum(terra, entulho * (1 - np.maximum(concreto, asf)))
 areia = areia * (1 - np.maximum(concreto, asf)) * (1 - .55 * terra)
 terra *= 1 - areia
 mapa = np.dstack([concreto, asf, terra, areia])
@@ -177,7 +182,7 @@ for (a, _), (b, _) in zip(ESTRADA_P[3:5], ESTRADA_P[4:6]):  # coqueiros dos dois
             p = a + d * t + np.array([-d[1], d[0]]) * s * 6.6
             if abs(p[1] - 200) > 3.5:
                 planta("palmeira", p[0], p[1], rng.uniform(.9, 1.15))
-for x, z in ((157.2, 228), (177.3, 229.5), (196.8, 229.5), (216.8, 229.5), (157, 243.5), (157, 254.5), (219, 243.0), (219, 255)):
+for x, z in ((177.3, 229.5), (196.8, 229.5), (216.8, 229.5), (161.5, 257.6), (219, 243.0), (219, 255)):
     planta("palmeira", x, z, rng.uniform(.85, 1.05))
 n = 0
 for _ in range(900):  # coqueiros na praia
@@ -231,8 +236,8 @@ for _ in range(9000):  # morro do leste e ilhas, só silhueta
         break
 
 # ---------------------------------------------------------------- percurso
-ARCOS = [[144.6, 4.3, 200, 1.9, .14, 1], [171.6, 2.75, 248.6, 1.6, 1, 0], [200.4, 2.75, 248.6, 1.6, 1, 0], [262, 6.5, 268.5, 1.9], [297.6, 2.55, ZB[5], 1.5, 1, 0], [330.2, 2.55, ZB[5], 1.5, 1, 0], [357, 8.2, 283, 1.9],
-         [363.5, 8.8, 301.6, 1.6, 0, 1], [363.5, 8.8, 326.0, 1.6, 0, 1], [324, 5.5, 346, 1.9], [264, 3.45, 397.4, 1.45, 0, 1], [226, 8.0, 410, 1.9], [152, 6.5, 374, 1.9], [92, .15, 348, 1.45, -1, 0]]
+ARCOS = [[144.6, 4.3, 200, 1.9, .14, 1], [163.4, 2.85, 248.6, 1.7, 1, 0], [200.4, 2.75, 248.6, 1.6, 1, 0], [262, 6.5, 268.5, 1.9], [297.6, 2.55, ZB[5], 1.5, 1, 0], [330.2, 2.55, ZB[5], 1.5, 1, 0], [357, 8.2, 283, 1.9],
+         [363.5, 8.8, 301.6, 1.6, 0, 1], [363.5, 8.8, 326.0, 1.6, 0, 1], [324, 6.0, 337, 1.9], [264, 3.45, 397.4, 1.45, 0, 1], [264, 3.45, 410.6, 1.45, 0, 1], [200, 7.5, 409, 1.9], [92, .15, 344, 1.45, -1, 0]]
 
 # ---------------------------------------------------------------- mobiliário
 postes = []
@@ -245,13 +250,13 @@ def poste(x, z):
 for x, z in ((131, 170), (149, 176), (138.6, 206), (150.5, 212), (160, 229.6), (177.2, 206.5), (196.7, 206.5), (216.6, 206.5), (180, 229.8), (199.6, 229.8), (218, 229.6), (162, 259.4), (178, 259.4), (194, 259.4), (210, 259.4), (130, 236), (106, 268), (90, 282),
              (134, 340), (174, 379), (228, 400)):
     poste(x, z)
-bancos = [[172, 258.9, 0], [186, 258.9, 0], [200, 258.9, 0], [163.4, 246, -90], [163.4, 251, -90], [104, 266.5, 0], [120, 268, 0], [257.8, 408.2, 0]]
+bancos = [[172, 258.9, 0], [186, 258.9, 0], [200, 258.9, 0], [166.6, 242.8, -90], [166.6, 254.4, -90], [104, 266.5, 0], [120, 268, 0], [257.8, 408.2, 0]]
 bancos = [[x, z, g, round(float(altura(x, z)), 3)] for x, z, g in bancos]
 caixas_ = [[160.6, 258.2, 10], [162.2, 257.8, 95], [174.6, 257.4, 0], [180.4, 260.2, 85], [192.8, 257.2, 4], [207.6, 257.8, 92], [209.3, 257.4, 0], [165.6, 265.4, 5, .55], [186.5, 268.2, 80, .55], [205.6, 266.0, 0, .55], [178.0, 229.2, 0], [197.9, 206.2, 90]]
 caixas_ = [[q[0], q[3] if len(q) > 3 else CAIS + .02, q[1], q[2]] for q in caixas_]
 redes = [[156.6, 259.2, 20], [190.2, 259.8, 110], [213.6, 258.6, 60], [217.0, 252.0, 10], [166.3, 283.6, 90, .55]]
 redes = [[q[0], q[3] if len(q) > 3 else CAIS + .02, q[1], q[2]] for q in redes]
-carros = [["neon_furgao", 157.4, 249, 90, 7], ["neon_carro", 212.4, 239.0 - 7.4, -90, 1], ["neon_furgao", 172.0, 239.0 - 7.4, 90, 0], ["neon_carro", 223.8, 250, 0, 3], ["neon_carro", 223.8, 256, 0, 5]]
+carros = [["neon_furgao", 151.8, 256.6, 0, 7], ["neon_carro", 212.4, 239.0 - 7.4, -90, 1], ["neon_furgao", 172.0, 239.0 - 7.4, 90, 0], ["neon_carro", 223.8, 250, 0, 3], ["neon_carro", 223.8, 256, 0, 5]]
 sois = []
 for _ in range(400):
     x = rng.uniform(50, 138)
@@ -414,10 +419,10 @@ for bz in range(160, 320, BL):
 open(f"{SAIDA}/porto_capim.bin", "wb").write(dados)
 
 VOLTA = [[231, 236], [416, 236], [416, 268.5], [231, 268.5]]   # circuito das carretas
-ROTA = [[238, 352], [300, 343], [385, 345], [420, 372], [404, 412], [340, 424], [296, 420], [286, 386], [252, 372]]  # rebocador
-porto = {"area": list(PORTO), "cais": CAIS, "deck": DECK, "pecas": pecas, "guindastes": GUINDASTES, "zg": ZG, "navio": list(NAVIO), "conteineres": conts, "cores": CORES, "blocos": blocos, "carretas": carretas, "torres": torres, "muros": muros,
+ROTA = [[330, 364], [372, 350], [410, 356], [421, 386], [400, 414], [352, 419], [324, 398]]  # rebocador
+porto = {"area": list(PORTO), "cais": CAIS, "deck": DECK, "pecas": pecas, "guindastes": GUINDASTES, "zg": ZG, "navio": list(NAVIO), "conteineres": conts, "cores": CORES, "blocos": blocos, "carretas": carretas, "carga_terra": carga_terra, "carga_mar": carga_mar, "torres": torres, "muros": muros,
          "barcos": barcos, "boias": boias, "caixas": caixas_, "redes": redes, "carros": carros, "sois": sois, "tetra": tetra, "pedras": pedras, "arvores": arv, "longe": longe, "postes": postes, "bancos": bancos, "gente": gente, "caminhos": caminhos,
-         "capim": bl_capim, "volta": VOLTA, "rota": ROTA, "farol": list(FAROL), "arcos": ARCOS, "decolagem": [150, CAIS + 4.4, 234, -90]}
+         "capim": bl_capim, "volta": VOLTA, "rota": ROTA, "farol": list(FAROL), "arcos": ARCOS}
 json.dump(porto, open(f"{SAIDA}/porto.json", "w"), separators=(",", ":"), default=float)
 print(f"  Porto: {len(conts)} contêineres ({n_carga} empilhados), {len(blocos)} caixas de colisão, {len(tetra)} tetrápodes, {len(arv)} plantas, {len(longe)} ao longe, {len(postes)} postes, {len(gente)} pessoas, {len(sois)} guarda-sóis, {total} tufos", flush=True)
 

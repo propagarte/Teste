@@ -173,6 +173,55 @@ def apito():
     return x * e
 
 
+def mar():
+    """Ondas quebrando na areia: três arrebentações que se encavalam, com o chiado da espuma no recuo."""
+    n = int(13.6 * SR)
+    t = np.arange(n) / SR
+    x = np.stack([passa(rng.standard_normal(n), 60, 420) for _ in range(2)], 1) * .5
+    alto = np.stack([passa(rng.standard_normal(n), 500, 6500) for _ in range(2)], 1)
+    e = np.zeros(n)
+    for c, f in ((2.1, 1.0), (6.4, .72), (10.6, .9)):
+        q = t - c
+        e += f * np.where(q < 0, np.exp(q * 2.4), np.exp(-q * .75))
+    m = 1 + .5 * passa(rng.standard_normal((n, 2)), 8, 40)
+    return laco(x * (.35 + e[:, None] * .7) + alto * e[:, None] ** 1.5 * .55 * m, 1.2)
+
+
+def gaivota():
+    """Três gritos descendentes, o último mais longo."""
+    x = np.zeros(int(1.9 * SR))
+    for i, (c, d) in enumerate(((.02, .30), (.42, .30), (.84, .62))):
+        t = T(d)
+        u = t / d
+        f = (1180 - 330 * u + 260 * np.exp(-u * 14)) * (1 + .02 * np.sin(2 * np.pi * 31 * t))
+        p = 2 * np.pi * np.cumsum(f) / SR
+        g = np.sin(p) + .75 * np.sin(2 * p) + .5 * np.sin(3 * p) + .28 * np.sin(4 * p)
+        g = (g * (1 + .35 * np.sin(2 * np.pi * 62 * t)) + passa(rng.standard_normal(len(t)), 1500, 5200) * .5) * np.sin(np.pi * u ** .6) ** .8
+        k = int(c * SR)
+        x[k:k + len(g)] += g * (.8, .8, 1)[i]
+    x = passa(x, 600, 7000)
+    eco = np.zeros_like(x)
+    k = int(.19 * SR)
+    eco[k:] = x[:-k] * .22
+    return x + eco
+
+
+def buzina():
+    """Buzina de navio: um toque longo e grave, com o eco do outro lado da barra."""
+    d = 6.5
+    t = T(d)
+    e = np.minimum(t / .22, 1) * np.clip((3.6 - t) / .5, 0, 1)
+    f = 1 - .03 * np.exp(-t * 6)
+    p = 2 * np.pi * np.cumsum(f) / SR
+    x = sum(a * np.sign(np.sin(p * h)) * np.abs(np.sin(p * h)) ** .7 for h, a in ((87.3, 1), (110.2, .8), (130.8, .5)))
+    x = passa(x, 50, 900) * e * (1 + .05 * np.sin(2 * np.pi * 4.3 * t))
+    y = x.copy()
+    for s, g in ((.9, .30), (1.9, .16), (2.6, .08)):
+        k = int(s * SR)
+        y[k:] += passa(x, 50, 420)[:-k] * g
+    return y
+
+
 def moeda():
     """Duas notas de sino, a segunda uma quinta acima."""
     t = T(.7)
@@ -333,6 +382,9 @@ if __name__ == "__main__":
     salva("cidade", cidade(), .6)
     salva("trem", trem(), .75)
     salva("apito", apito(), .7)
+    salva("mar", mar(), .6)
+    salva("gaivota", gaivota(), .5)
+    salva("buzina", buzina(), .8)
     salva("moeda", moeda(), .55)
     salva("carga", carga(), .55)
     salva("tiro", tiro(), .55)

@@ -339,6 +339,86 @@ func vale() -> void:
 	Comandos.roteiro = {}
 
 
+## As onze travessias, as máquinas, os limites e os pousos do Porto Azul.
+func porto() -> void:
+	print("— Porto Azul")
+	var d: Drone = j.drone
+	var n: Porto = j.mundo.porto
+	var bateu := [0]
+	d.bateu.connect(func(f):
+		bateu[0] += 1
+		if bateu[0] < 12: print("         toque a %.1f m/s em %s" % [f, d.global_position]))
+	n.maquinas = false
+	j.comeca("livre", 0)
+	Comandos.roteiro = {}
+	await passos(30)
+	var t := await pilota([Vector3(0, 17, 20), Vector3(58, 18, 62), Vector3(104, 15, 106), Vector3(134, 10, 158), Vector3(141.8, 6, 182)], 1.0, 60.0)
+	ok(t > 0.0 and not d.fora and j._area == "Porto Azul", "voa da Vila até o Porto em %.0f s sem sair do mapa" % t)
+	ok(n.dentro and j.clima._kp > 0.98 and j.clima.noite < 0.01, "no Porto é dia claro (%.2f)" % j.clima._kp)
+	var total := 0
+	for q in [["pórtico", [Vector3(144.4, 4.4, 200), Vector3(146, 5, 209)]],
+			["armazém verde", [Vector3(152, 5, 235), Vector3(167.5, 3.0, 233), Vector3(167.5, 3.0, 203)]],
+			["armazém vermelho", [Vector3(187, 3.4, 201.5), Vector3(187, 3.0, 206), Vector3(187, 3.0, 232.5)]],
+			["armazém azul", [Vector3(206.5, 3.2, 233), Vector3(206.5, 3.0, 229), Vector3(206.5, 3.0, 202.5)]],
+			["mercado", [Vector3(214, 14, 202), Vector3(218, 13, 240), Vector3(208, 3.2, 248.6), Vector3(186, 3.0, 248.6), Vector3(160, 3.2, 248.6)]],
+			["túnel de contêineres", [Vector3(166, 26, 250), Vector3(262, 26, 268), Vector3(272, 4, 266), Vector3(288, 2.7, 262), Vector3(297, 2.5, 260.4), Vector3(314, 2.45, 260.4), Vector3(332, 2.6, 260.4)]],
+			["guindaste", [Vector3(350, 7, 270), Vector3(350, 8, 289), Vector3(322.6, 8, 289), Vector3(304, 8, 289)]],
+			["navio", [Vector3(304, 15, 270), Vector3(352, 15, 268), Vector3(363.6, 12, 290), Vector3(363.6, 8.9, 299), Vector3(363.6, 8.9, 313), Vector3(363.6, 8.9, 329)]],
+			["farol", [Vector3(324, 10, 340), Vector3(264, 8, 385), Vector3(264, 3.4, 396.5), Vector3(264, 3.4, 404), Vector3(264, 3.4, 413)]],
+			["píer", [Vector3(230, 10, 416), Vector3(150, 9, 390), Vector3(108, 4, 350), Vector3(94, 0.1, 344), Vector3(84, 0.05, 344), Vector3(72, 0.1, 344)]],
+			["pórtico do pátio", [Vector3(72, 12, 350), Vector3(120, 34, 320), Vector3(236, 34, 262), Vector3(262, 18, 222), Vector3(274, 15.6, 220.2), Vector3(294.6, 15.6, 220.2), Vector3(316, 15.6, 220.2)]]]:
+		t = await pilota(q[1], 0.30 if q[0] in ["túnel de contêineres", "píer", "farol"] else 0.45, 90.0)
+		total += 1
+		ok(t > 0.0 and j.passagens.feitas.size() == total, "travessia: %s (%d de 11) em %.0f s" % [q[0], j.passagens.feitas.size(), t])
+		total = j.passagens.feitas.size()
+	ok(bateu[0] == 0, "as onze travessias cabem com folga (%d toques)" % bateu[0])
+	# as máquinas nunca atravessam o que está parado
+	d.coloca(Vector3(300, 44, 262), 0.0)
+	Comandos.roteiro = {}
+	n.maquinas = true
+	var esp: PhysicsDirectSpaceState3D = n.get_world_3d().direct_space_state
+	var cx := BoxShape3D.new()
+	var par := PhysicsShapeQueryParameters3D.new()
+	par.shape = cx
+	par.exclude = n._carretas.map(func(c): return c.no.get_rid()) + n._guindastes.map(func(g): return g.corpo.get_rid()) + [d.get_rid(), n._rebocador.get_rid()]
+	var toques := {}
+	var cabo := 1e9
+	var foi := 0.0
+	for k in 180:
+		await passos(60)
+		for c in n._carretas:
+			cx.size = Vector3(2.3, 3.0, 13.5)
+			par.transform = c.no.transform * Transform3D(Basis(), Vector3(0, 2.4, 0))
+			for x in esp.intersect_shape(par, 1):
+				toques["carreta em %s" % c.no.position.round()] = true
+		for g in n._guindastes:
+			cabo = minf(cabo, g.cab.scale.y)
+			foi = maxf(foi, g.corpo.position.z)
+			cx.size = Vector3(12.0, 2.3, 2.3)
+			par.transform = g.corpo.transform * Transform3D(Basis(), Vector3(0, -1.2, 0))
+			for x in esp.intersect_shape(par, 1):
+				toques["carga em %s" % g.corpo.position.round()] = true
+		cx.size = Vector3(6.5, 4.0, 20.0)
+		par.transform = n._rebocador.transform * Transform3D(Basis(), Vector3(0, 3.0, 0))
+		for x in esp.intersect_shape(par, 1):
+			toques["rebocador em %s" % n._rebocador.position.round()] = true
+	ok(toques.is_empty(), "carretas, cargas e rebocador não atravessam nada %s" % [toques.keys().slice(0, 6)])
+	ok(cabo > 1.0 and foi > 305.0, "o guindaste leva a carga do cais ao navio (cabo mínimo %.1f m)" % cabo)
+	n.maquinas = false
+	for q in [[Vector3(426, 30, 300), 1.0, 0.0], [Vector3(200, 30, 436), 0.0, -1.0], [Vector3(50, 30, 300), -1.0, 0.0]]:
+		d.coloca(q[0], 0.0)
+		Comandos.roteiro = {lado = q[1], frente = q[2]}
+		await passos(420)
+		var p := d.global_position
+		ok(p.x > 43.5 and p.x < 432.5 and p.z < 442.5, "limite do Porto segura o drone (%.0f, %.0f)" % [p.x, p.z])
+	for q in [[Vector3(160, 6, 245), 0.9, "no cais"], [Vector3(84, 7, 330), 2.3, "no píer"], [Vector3(125, 5, 262), -0.13, "na areia"], [Vector3(240, 5, 400), 1.55, "no molhe"]]:
+		d.coloca(q[0], 0.0)
+		Comandos.roteiro = {sobe = -1.0}
+		await passos(420)
+		ok(d.pousado and absf(d.global_position.y - q[1]) < 0.35, "pousa %s (y = %.2f)" % [q[2], d.global_position.y])
+	Comandos.roteiro = {}
+
+
 ## Piloto de teste das partidas: usa a mesma malha de voo dos rivais e os comandos do jogador.
 func joga(tipo: String, regiao: int, forca: float) -> Dictionary:
 	var pa: Partida = j.partida
@@ -547,7 +627,7 @@ func _ready() -> void:
 		print("FALHAS: %d" % falhas)
 		get_tree().quit(mini(falhas, 100))
 		return
-	for q in [["vale", vale], ["moedas", moedas], ["batalha", batalha], ["equilibrio", equilibrio], ["vale_corrida", corre.bind(2)]]:
+	for q in [["vale", vale], ["moedas", moedas], ["batalha", batalha], ["equilibrio", equilibrio], ["vale_corrida", corre.bind(2)], ["porto", porto], ["porto_corrida", corre.bind(3)]]:
 		if so.has(q[0]):
 			await q[1].call()
 			Comandos.roteiro = null

@@ -124,7 +124,7 @@ def _porto(x, z, h):
     k = suave(22, 5.5, r_) * (z > 96)
     h = h + (alvo - h) * k
     ond = 7 * (ruido(x, z, 42, 71) - .5)
-    praia = AGUA_Y + np.maximum(s + ond, 0) * .085 + np.maximum(s + ond - 34, 0) * .55
+    praia = AGUA_Y + np.maximum(s + ond, 0) * .085 + np.maximum(s + ond - 30, 0) * .15 + np.maximum(s + ond - 46, 0) * .35
     fundo = AGUA_Y - np.minimum(np.maximum(-s - ond, 0) * .085, 7.5)
     natural = np.where(s + ond > 0, np.minimum(h, praia), fundo)
     reto = np.where(s > 1, h, -6.4)

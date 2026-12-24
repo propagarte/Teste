@@ -295,7 +295,7 @@ func _mira(c: Vector2) -> void:
 func _minimapa(c: Vector2, r: float) -> void:
 	var p := drone.global_position
 	var esc := 0.75 # px por metro
-	var area := Rect2(-480, -480, 960, 640)
+	var area := Rect2(-480, -480, 960, 960)
 	var pts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var cs := PackedColorArray()
