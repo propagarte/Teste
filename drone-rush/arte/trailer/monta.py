@@ -64,7 +64,17 @@ class Tomada:
             k = R.Chave(f"{tomada.SAI}/{s.nome}/{i:03d}.npz", s.P); k.objs = s.est(k.t)[2]; s.ks[i] = k
         return s.ks[i]
 
-    def quadro(s, n, sub=6):
+    def passos_do_obturador(s, k, est, t, obt):
+        """Quantas exposições parciais o borrão de movimento precisa para não aparecer em degraus."""
+        g = np.arange(12, k.w - 12, max(k.w // 30, 1)); y, x = (q.ravel() for q in np.meshgrid(g, g)); z = k.z[y, x]; m = z < 300
+        if not m.any():
+            return 5
+        p = np.stack([(x - k.w / 2) / k.f * z, -(y - k.h / 2) / k.f * z, -z, np.ones_like(z)])[:, m]; w = k.cam @ p; r = []
+        for d in (-.5, .5):
+            cam, lente, _ = est(t + d * obt / F); q = np.linalg.inv(cam) @ w; f = lente / 36 * R.LADO; v = -q[2] > .1; r.append(np.where(v, np.stack([q[0], q[1]]) * f / np.maximum(-q[2], .1), np.nan))
+        d = np.hypot(*(r[1] - r[0])); d = np.nanpercentile(d, 85) if np.isfinite(d).any() else 0; return int(np.clip(math.ceil(d / 7), 5, 16))
+
+    def quadro(s, n, sub=0):
         t = n / F; i = min(bisect.bisect_right(s.qs, n), len(s.qs) - 1) - 1; a, b = s.chave(i), s.chave(i + 1)
         for c in s.T.get("corte", []):  # corte seco dentro da tomada: não mistura os dois lados
             if a.t < c / F <= b.t + 1e-6 and not (n >= c and a.t >= c / F):
@@ -75,10 +85,12 @@ class Tomada:
         est = s.est
         for c in s.T.get("corte", []):
             est = (lambda e, lim, dep: lambda q: e(max(q, lim) if dep else min(q, lim - 1e-3)))(est, c / F, n >= c)
+        obt = s.P.get("obturador", .5); sub = sub or s.passos_do_obturador(a, est, t, obt)
         fr = np.zeros((R.LADO, R.LADO), "f4"); D = s.P.get("titulo", 6.0); D = D(t) if callable(D) else D
-        cor, z, f = R.quadro(a, b, t, est, sub=sub, obt=s.P.get("obturador", .5), fundo=(fr, D)); fr /= sub
+        cor, z, f = R.quadro(a, b, t, est, sub=sub, obt=obt, fundo=(fr, D)); fr /= sub
         cam, lente, _ = est(t); extras.poe(s.nome, t, cor, z, cam, lente / 36 * R.LADO, s.P, (fr, D))
-        return R.acaba(cor, z, s.P, n), np.clip(fr, 0, 1), f
+        P = {k: v(t) if callable(v) else v for k, v in s.P.items()}  # exposição pode variar no tempo, como a íris da câmera
+        return R.acaba(cor, z, P, n), np.clip(fr, 0, 1), f
 
 
 def main():

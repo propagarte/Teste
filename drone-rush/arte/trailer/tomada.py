@@ -36,6 +36,8 @@ def matriz_camera(c):
 
 def chaves(T):
     """Quadros em que há render completo. passos: [(até o quadro, de quantos em quantos)]."""
+    if "lista" in T:
+        return T["lista"]
     r = [0]
     for ate, p in T.get("passos", [(T["dur"], T.get("passo", 6))]):
         while r[-1] < ate:

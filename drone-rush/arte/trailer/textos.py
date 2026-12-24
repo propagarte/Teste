@@ -13,22 +13,22 @@ BRANCO, SOL = (255, 250, 242), (255, 176, 74)
 W = dict(h=(1920, 1080), v=(1080, 1920))
 
 # Por tomada: (primeiro quadro, último quadro, linhas do título {h, v}, frase, centro y {h, v}, largura máxima {h, v}, cor)
-def T(a, b, tit, frase="", y=(.36, .30), larg=(.80, .88), v=None, cor=BRANCO, corpo=(250, 330), sub=(58, 60)):
-    return dict(a=a, b=b, linhas=dict(h=tit.split("|") if v is None else tit.split("|"), v=(v or tit).split("|")), frase=frase, y=dict(h=y[0], v=y[1]), larg=dict(h=larg[0], v=larg[1]), cor=cor, corpo=dict(h=corpo[0], v=corpo[1]), sub=dict(h=sub[0], v=sub[1]))
+def T(a, b, tit, frase="", y=(.36, .30), larg=(.80, .88), v=None, cor=BRANCO, corpo=(250, 330), sub=(58, 60), passo=1.15):
+    return dict(passo=passo, a=a, b=b, linhas=dict(h=tit.split("|") if v is None else tit.split("|"), v=(v or tit).split("|")), frase=frase, y=dict(h=y[0], v=y[1]), larg=dict(h=larg[0], v=larg[1]), cor=cor, corpo=dict(h=corpo[0], v=corpo[1]), sub=dict(h=sub[0], v=sub[1]))
 
 
 TEXTOS = dict(
     abertura=[T(9, 41, "LIGUE OS MOTORES", y=(.83, .72), v="LIGUE OS|MOTORES", corpo=(170, 230))],
     vila=[T(14, 100, "VILA DO SOL", "Entre casarões e bandeirinhas")],
     ponte=[T(10, 70, "85 TRAVESSIAS", "Por baixo, por dentro e pelo meio", y=(.30, .26), v="85|TRAVESSIAS")],
-    porto=[T(16, 112, "PORTO AZUL", "Do mar aberto ao convés do navio", y=(.34, .28))],
+    porto=[T(16, 112, "PORTO AZUL", "Do mar aberto ao convés do navio", y=(.27, .27))],
     vale=[T(14, 112, "VALE DOS TRILHOS", "Lado a lado com a maria-fumaça", y=(.27, .24), v="VALE DOS|TRILHOS")],
     festival=[T(14, 112, "FESTIVAL AURORA", "Rasante por cima do público", y=(.30, .24), v="FESTIVAL|AURORA")],
-    neon=[T(14, 122, "DISTRITO NEON", "Fundo na avenida molhada", y=(.34, .27), v="DISTRITO|NEON")],
+    neon=[T(14, 122, "DISTRITO NEON", "Rente ao asfalto molhado", y=(.25, .25), v="DISTRITO|NEON")],
     corrida=[T(12, 88, "CORRIDA", "4 pistas, 14 arcos em cada uma", y=(.30, .26))],
     moedas=[T(10, 76, "MOEDAS", "Vence quem juntar mais", y=(.30, .26))],
-    batalha=[T(12, 100, "BATTLE ROYALE", "Oito drones num anel que encolhe", y=(.28, .24), v="BATTLE|ROYALE")],
-    estudio=[T(2 + round(i * 24.5), 2 + round(i * 24.5) + (23 if i < 4 else 28), n, y=(.80, .74), corpo=(200, 260)) for i, n in enumerate(("FALCÃO", "RAIO", "COMETA", "VÓRTICE", "FLECHA"))] + [T(2, 126, "", "5 modelos, 6 cores", y=(.93, .845), sub=(56, 62))],
+    batalha=[T(8, 76, "BATTLE ROYALE", "Oito drones num anel que encolhe", y=(.20, .20), v="BATTLE|ROYALE", corpo=(200, 300))],
+    estudio=[T(24 * i + (0 if i else 2), 24 * i + (21 if i < 4 else 34), n, y=(.80, .74), corpo=(210, 260), passo=.5) for i, n in enumerate(("FALCÃO", "RAIO", "COMETA", "VÓRTICE", "FLECHA"))] + [T(2, 126, "", "5 modelos, 6 cores", y=(.93, .845), sub=(56, 62))],
     final=[T(66, 204, "DRONE RUSH", "Seu próximo voo é no Android", y=(.34, .30), larg=(.86, .90), v="DRONE|RUSH", corpo=(360, 430), sub=(74, 70))],
 )
 _f = {}
@@ -67,7 +67,7 @@ def desenha(tela, n, q, fm, parte):
         for a, x in enumerate(l):
             ab = tam * (.10 * (1 - exp(k / 22)) + .012 * (1 - sai) * 6); ls, larg = letras(x, f, ab); y = base + a * ent * cresce + alt / 2
             for c, px in ls:
-                e = exp((k - j * 1.15) / 13); j += 1
+                e = exp((k - j * q["passo"]) / 13); j += 1
                 if e <= 0 or c == " ":
                     continue
                 g = Image.new("L", (int(f.getlength(c)) + 40, int(alt * 1.62)), 0); ImageDraw.Draw(g).text((20, alt * 1.30 + (1 - e) * alt * 1.45), c, font=f, fill=int(255 * sai), anchor="ls")

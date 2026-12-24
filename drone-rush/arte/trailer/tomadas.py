@@ -81,9 +81,8 @@ def cam_porto(t, T):
 
 
 def anima_porto(t, T):
-    d = curva([(0, 263.4, 2.45, 435.1), (1.5, 275.4, 5.0, 415), (3, 291.4, 12.25, 389.1), (4.5, 307.2, 20.95, 363.1), (6, 323, 26.8, 342)])
-    p, q = d(t), d(t + .1)
-    T["drone"].pos(C.atitude(P(*p), -28, -14, 10 * math.sin(t * 1.6 + 1)), t, 5200)
+    p = na_tela(cam_porto(t, T), .10 - .035 * t + .05 * math.sin(t * 1.1), -.055 + .045 * math.sin(t * 1.5 + 1), 4.1 + .5 * math.sin(t * .9))
+    T["drone"].pos(C.atitude(p, -28, -14, 10 * math.sin(t * 1.6 + 1)), t, 5200)
 
 
 T["porto"] = dict(dur=132, passo=6, monta=monta_porto, cam=cam_porto, anima=anima_porto)
@@ -153,7 +152,7 @@ def anima_vale(t, T):
     T["drone"].pos(C.atitude(p, 90 + 12 * math.sin(t * .7), -12, 9 * math.sin(t * 1.4)), t, 5200)
 
 
-T["vale"] = dict(dur=132, passo=5, monta=monta_vale, cam=cam_vale, anima=anima_vale)
+T["vale"] = dict(dur=132, passo=6, monta=monta_vale, cam=cam_vale, anima=anima_vale)
 
 
 # ------------------------------------------------------------------ DISTRITO NEON: a avenida molhada
@@ -173,14 +172,16 @@ def cam_neon(t, T):
     return dict(de=P(*c(t)) + treme(t), para=P(*a(t)), lente=24, rola=4 * math.sin(t * .9))
 
 
-VOO_NEON = curva([(0, 211.4, 1.35, -297.7), (2, 229.6, 1.85, -298.2), (4, 249.6, 3.0, -299.6), (6, 271.8, 5.9, -300.4)])
+def VOO_NEON(t):
+    """Posição da nave no espaço do jogo, amarrada ao quadro da câmera."""
+    p = na_tela(cam_neon(t, None), -.05 + .03 * t + .07 * math.sin(t * 1.3), -.075 + .03 * math.sin(t * 1.9), 3.5 + .35 * math.sin(t * .9)); return np.array([p[0], p[2], -p[1]])
 
 
 def anima_neon(t, T):
-    d = VOO_NEON; T["drone"].pos(C.atitude(P(*d(t)), -90, -14, 10 * math.sin(t * 1.3)), t)
+    T["drone"].pos(C.atitude(P(*(float(q) for q in VOO_NEON(t))), -90, -14, 10 * math.sin(t * 1.3)), t)
 
 
-T["neon"] = dict(dur=144, passo=6, monta=monta_neon, cam=cam_neon, anima=anima_neon, noite=True, arvore_luz=True, amostras=24)
+T["neon"] = dict(dur=144, passo=6, monta=monta_neon, cam=cam_neon, anima=anima_neon, noite=True, arvore_luz=True, amostras=14)
 
 
 # ------------------------------------------------------------------ ESTÚDIO: os cinco modelos
@@ -217,23 +218,27 @@ def monta_estudio(T):
     for i, q in enumerate(ORDEM):
         y = i * 1.15; l = [placa(col, "topo", (-.15, y + .05, 1.15), (0, y, .32), 1.0, 1.05, (1, .97, .92), 0), placa(col, "tras", (-1.15, y + .85, .62), (0, y, .34), .16, .9, (.55, .75, 1.0), 0), placa(col, "frente", (1.15, y - .95, 1.0), (0, y, .30), .7, .5, (1.0, .84, .66), 0)]
         lz = bpy.data.lights.new("lavada", "SPOT"); lz.spot_size, lz.spot_blend, lz.shadow_soft_size, lz.color, lz.energy = 1.5, 1.0, .1, [x ** 1.6 for x in C.Drone.TINTA[q]], 0
-        o = bpy.data.objects.new("lavada", lz); l[1].visible_glossy = False; o.location = (-1.9, y, .03); o.rotation_euler = (Vector((-1.9, y, .03)) - Vector((-2.6, y, .85))).to_track_quat("Z", "Y").to_euler(); col.objects.link(o); T["luz"].append(l + [o])
+        o = bpy.data.objects.new("lavada", lz); l[1].visible_glossy = False; o.location = (-1.9, y + .32, .03); o.rotation_euler = (Vector((-1.9, y + .32, .03)) - Vector((-2.6, y + .32, .85))).to_track_quat("Z", "Y").to_euler(); col.objects.link(o); T["luz"].append(l + [o])
 
 
 def anima_estudio(t, T):
     for i, d in enumerate(T["ds"]):
         d.pos(C.atitude((0, i * 1.15, .34 + .018 * math.sin(t * 2.2 + i * 1.4)), 128 + 14 * math.sin(t * .5 + i * .3), 2 * math.sin(t * 1.7 + i), 3 * math.sin(t * 1.3 + i)), t)
-        k = min(max((t - (i * 1.02 - .25)) / .35, 0), 1); k = k * k * (3 - 2 * k)
+        k = min(max((t - (i - 5 / 24)) / .25, 0), 1); k = k * k * (3 - 2 * k)
         for o, e in zip(T["luz"][i], (24, 20, 22, 150)):
             o.data.energy = e * k
 
 
 def cam_estudio(t, T):
-    y = curva([(0, -.55, 0), (1, .42, 0), (2, 1.55, 0), (3, 2.7, 0), (4, 3.85, 0), (5.5, 5.0, 0)])(t)[0]
-    return dict(de=Vector((.86, y - .10, .47)) + treme(t, .004), para=(0, y + .16, .33), lente=33)
+    """Para em cada modelo por um segundo (duas batidas) e chicoteia para o próximo."""
+    q = min(max(t, 0), 5.49); i = min(int(q + 4 / 24), 4); d = q - i; w = 4 / 24
+    y = i * 1.15 + .16 * (min(d, 1.4) - .45)
+    if d < w and i > 0:  # chegada
+        a = (i - 1) * 1.15 + .16 * (q - i + 1 - .45); k = (d + w) / (2 * w); k = k * k * (3 - 2 * k); y = a + (y - a) * k
+    return dict(de=Vector((.88, y - .11, .47)) + treme(t, .004), para=(0, y + .12, .335), lente=33)
 
 
-T["estudio"] = dict(dur=132, passo=4, monta=monta_estudio, cam=cam_estudio, anima=anima_estudio, noite=True, amostras=32)
+T["estudio"] = dict(dur=132, lista=sorted({0, 5, 12} | {24 * i + d for i in range(1, 5) for d in (-4, -2, 0, 2, 5, 12)} | {108, 118, 132}), monta=monta_estudio, cam=cam_estudio, anima=anima_estudio, noite=True, amostras=24)
 
 
 def monta_abertura(T):
@@ -256,7 +261,7 @@ def cam_abertura(t, T):
     k = (t - 1.75) / 1.75; return dict(de=(-.16 + .12 * k, .62 - .06 * k, .285 + .02 * k), para=(.0, .10, .285), lente=44)
 
 
-T["abertura"] = dict(dur=84, passo=3, corte=[42], monta=monta_abertura, cam=cam_abertura, anima=anima_abertura, noite=True, amostras=48)
+T["abertura"] = dict(dur=84, passo=3, corte=[42], monta=monta_abertura, cam=cam_abertura, anima=anima_abertura, noite=True, amostras=32)
 
 
 # ------------------------------------------------------------------ FESTIVAL AURORA: por cima do público, à noite
@@ -295,13 +300,13 @@ def monta_festival(T):
     for x, z, e, cor, al in ((-9, -334, 5200, (1, .88, .74), (-1, 3, -351)), (9, -334, 5200, (1, .88, .74), (1, 3, -351)), (0, -358.5, 3500, (.55, .68, 1.0), (0, 2, -350))):
         l = bpy.data.lights.new("frente", "SPOT"); l.spot_size, l.spot_blend, l.energy, l.color, l.shadow_soft_size = .75, .6, e, cor, .2
         o = bpy.data.objects.new("frente", l); o.location = P(x, 11.5, z); o.rotation_euler = (P(x, 11.5, z) - P(*al)).to_track_quat("Z", "Y").to_euler(); col.objects.link(o)
-    placa(col, "palco_luz", P(0, 9, -343.5), P(0, 1, -318), 26, 5, (.95, .35, .85), 26000); placa(col, "azul", P(-24, 11, -330), P(0, 1, -305), 3, 3, (.15, .45, 1.0), 9000); placa(col, "rosa", P(24, 11, -330), P(0, 1, -305), 3, 3, (1.0, .30, .10), 9000)
+    placa(col, "palco_luz", P(0, 9, -343.5), P(0, 1, -318), 26, 5, (.95, .35, .85), 13000); placa(col, "azul", P(-24, 11, -330), P(0, 1, -305), 3, 3, (.15, .45, 1.0), 7000); placa(col, "rosa", P(24, 11, -330), P(0, 1, -305), 3, 3, (1.0, .30, .10), 7000)
     T["publico"] = [(o, o.matrix_world.copy()) for o in col.objects if o.pass_index >= 100]
-    T["drone"] = C.Drone("corpo", col, 1, 1.0)
+    T["drone"] = C.Drone("corpo", col, 1, 1.6)
 
 
 def cam_festival(t, T):
-    c = curva([(0, 4.5, 2.5, -289), (2, 3.0, 3.3, -300), (4, 1.0, 4.9, -312), (6, -1.5, 7.0, -322)])
+    c = curva([(0, 4.5, 2.7, -295), (2, 3.0, 3.4, -304.5), (4, 1.0, 4.9, -315), (6, -1.5, 7.0, -324)])
     a = curva([(0, 1.5, 5.2, -350), (2, 1.0, 5.6, -350), (4, 0, 6.0, -350), (6, 0, 6.4, -350)])
     return dict(de=P(*c(t)) + treme(t), para=P(*a(t)), lente=26, rola=2.5 * math.sin(t * .8))
 
@@ -312,11 +317,11 @@ def anima_festival(t, T):
     for o, m in T["publico"]:
         o.matrix_world = C.pulo(t, o.pass_index) @ m
     K.Telao.atualiza(t * 125 / 60)
-    d = curva([(0, 3.9, 3.0, -292.2), (2, 2.4, 3.9, -303.4), (4, .5, 5.6, -315.4), (6, -1.6, 7.8, -325.6)])
-    T["drone"].pos(C.atitude(P(*d(t)), 10 - 8 * math.sin(t), -13, 9 * math.sin(t * 1.5)), t)
+    p = na_tela(cam_festival(t, T), -.10 + .05 * t + .03 * math.sin(t * 1.7), .02 + .035 * math.sin(t * 1.3), 3.7 + .5 * math.sin(t))
+    T["drone"].pos(C.atitude(p, 10 - 8 * math.sin(t), -13, 9 * math.sin(t * 1.5)), t)
 
 
-T["festival"] = dict(dur=132, passo=6, monta=monta_festival, cam=cam_festival, anima=anima_festival, noite=True, arvore_luz=True, amostras=24)
+T["festival"] = dict(dur=132, passo=6, monta=monta_festival, cam=cam_festival, anima=anima_festival, noite=True, arvore_luz=True, amostras=14)
 
 
 # ------------------------------------------------------------------ PONTE: por baixo do arco, contra o sol
@@ -353,12 +358,14 @@ def monta_porto2(T):
 
 
 def cam_porto2(t, T):
+    t = .76 + .85 * t
     c = curva([(0, 268, 2.2, 260.4), (1, 285, 2.35, 260.4), (2, 303, 2.45, 260.4), (3, 322, 2.6, 260.5)])
     p, q = c(t), c(t + .5)
     return dict(de=P(*p) + treme(t, .02), para=P(q[0], q[1] + .1, q[2]), lente=20, rola=5 * math.sin(t * 2.2))
 
 
 def anima_porto2(t, T):
+    t = .76 + .85 * t
     d = curva([(0, 270.3, 2.35, 260.35), (1, 287.4, 2.52, 260.5), (2, 305.5, 2.58, 260.3), (3, 324.6, 2.85, 260.45)])
     T["drone"].pos(C.atitude(P(*d(t)), -90, -20, 18 * math.sin(t * 2.6)), t)
 
@@ -396,7 +403,7 @@ def anima_corrida(t, T):
         T["ds"][i].pos(C.atitude(P(p[0] + dx * k, p[1] + dy, p[2]), ang, -22, 20 * math.sin(t * 2.1 + r)), t)
 
 
-T["corrida"] = dict(dur=96, passo=4, monta=monta_corrida, cam=cam_corrida, anima=anima_corrida)
+T["corrida"] = dict(dur=96, passo=5, monta=monta_corrida, cam=cam_corrida, anima=anima_corrida)
 
 
 # ------------------------------------------------------------------ MOEDAS: a praça da igreja
@@ -435,7 +442,7 @@ def cam_moedas(t, T):
     return dict(de=P(p[0], p[1] + .55, p[2] + .9) + treme(t, .015), para=P(q[0], q[1] + .1, q[2]), lente=27, rola=3 * math.sin(t * 1.4))
 
 
-T["moedas"] = dict(dur=84, passo=4, monta=monta_moedas, cam=cam_moedas, anima=anima_moedas)
+T["moedas"] = dict(dur=84, passo=5, monta=monta_moedas, cam=cam_moedas, anima=anima_moedas)
 
 
 # ------------------------------------------------------------------ BATALHA: oito drones no cruzamento do Distrito Neon
@@ -451,14 +458,19 @@ def monta_batalha(T):
         l = bpy.data.lights.new("clarao", "POINT"); l.shadow_soft_size = .3; o = bpy.data.objects.new("clarao", l); col.objects.link(o); T["clarao"].append(o)
 
 
-LUTA = [curva(c) for c in (
-    [(0, 291.5, 8.0, -262), (1.5, 289, 9.0, -279), (3, 292, 11.0, -296), (4.5, 288, 13, -314)],
-    [(0, 287.0, 9.5, -278), (1.5, 293, 8.2, -292), (3, 287.5, 10.2, -309), (4.5, 292, 14, -326)],
-    [(0, 293.5, 12, -286), (1.5, 288.5, 13.5, -297), (3, 285, 12.5, -311), (4.5, 291, 10, -329)],
-    [(0, 283, 14.5, -300), (1.5, 291, 13.2, -304), (3, 297, 14.5, -300), (4.5, 303, 17, -297)],
-    [(0, 297, 10.5, -304), (1.5, 291.5, 10.8, -308), (3, 285, 13, -304), (4.5, 279, 16, -301)],
-    [(0, 289, 17, -318), (1.5, 294, 15.5, -311), (3, 291, 13, -301), (4.5, 287, 10.5, -288)],
-    [(0, 292, 7.0, -326), (1.5, 288.8, 8.0, -313), (3, 290.6, 9.5, -300), (4.5, 294, 11, -284)])]
+class Rival:
+    """Rota de um rival desenhada no quadro da câmera: (instante, x, y, distância)."""
+    def __init__(s, *c):
+        s.c = curva(c)
+
+    def __call__(s, t):
+        x, y, d = (float(q) for q in s.c(t)); p = na_tela(cam_batalha(t, None), x, y, d); return np.array([p[0], p[2], -p[1]])
+
+
+LUTA = [curva([(0, 291.5, 8.0, -262), (1.5, 289, 9.0, -279), (3, 292, 11.0, -296), (4.5, 288, 13, -314)]),
+        Rival((0, -.25, .02, 11), (1.5, .24, .10, 9), (3, -.16, .03, 11), (4.5, .30, .08, 14)), Rival((0, .36, .09, 14), (1.2, -.12, .13, 10), (2.4, .14, .05, 8.5), (4.5, .3, .1, 12)),
+        Rival((0, -.50, .18, 18), (1.5, -.32, .04, 12), (3, .30, .11, 10), (4.5, .10, .0, 9)), Rival((0, .10, .22, 20), (1.5, .42, .0, 13), (3, .02, .16, 10), (4.5, -.35, .06, 9)),
+        Rival((0, -.10, .05, 22), (1.5, -.46, .13, 15), (3, -.24, .02, 9), (3.6, -.06, .06, 8), (4.5, .1, .1, 9)), Rival((0, .5, .26, 24), (1.5, .20, .24, 17), (3, .45, .02, 12), (4.5, .20, .16, 10))]
 # (instante, de quem, em quem, cor)
 TIROS = [(.25, 0, 1, 0), (.50, 0, 1, 0), (.85, 5, 2, 1), (1.05, 6, 1, 1), (1.30, 0, 4, 0), (1.55, 3, 5, 1), (1.80, 0, 2, 0), (2.05, 0, 2, 0), (2.30, 4, 3, 1), (2.60, 1, 6, 0), (2.85, 0, 5, 0), (3.10, 0, 5, 0), (3.35, 2, 1, 1), (3.60, 0, 3, 0), (3.90, 5, 4, 1)]
 VEL_TIRO = 62.0
@@ -491,7 +503,7 @@ def cam_batalha(t, T):
     return dict(de=c + treme(t, .03), para=a, lente=24, rola=7 * math.sin(t * 1.25))
 
 
-T["batalha"] = dict(dur=108, passo=4, monta=monta_batalha, cam=cam_batalha, anima=anima_batalha, noite=True, arvore_luz=True, amostras=20)
+T["batalha"] = dict(dur=108, passo=5, monta=monta_batalha, cam=cam_batalha, anima=anima_batalha, noite=True, arvore_luz=True, amostras=12)
 
 
 # ------------------------------------------------------------------ FINAL: o mar, o farol e o sol
@@ -523,8 +535,8 @@ def anima_final(t, T):
 T["final"] = dict(dur=204, passos=[(96, 4), (204, 9)], monta=monta_final, cam=cam_final, anima=anima_final)
 
 # luz de cinema das naves: potência (W) para uma nave de tamanho 1, da principal e dos contornos
-for k, h in dict(vila=dict(key=14, rim=10), ponte=dict(key=16, rim=10), porto=dict(key=8, rim=10), porto2=dict(key=8, rim=8), vale=dict(key=9, rim=12), festival=dict(key=9, rim=22, c1=(1, .25, .6), c2=(.2, .6, 1)),
-                 neon=dict(key=26, rim=55, c1=(1, .20, .75), c2=(.15, .75, 1)), corrida=dict(key=10, rim=14, c1=(.3, .6, 1), c2=(1, .5, .2)), moedas=dict(key=8, rim=10), batalha=dict(key=24, rim=50, c1=(1, .25, .55), c2=(.15, .7, 1), n=4), final=dict(key=9, rim=8, n=5)).items():
+for k, h in dict(vila=dict(key=14, rim=10), ponte=dict(key=16, rim=10), porto=dict(key=18, rim=14), porto2=dict(key=18, rim=14), vale=dict(key=9, rim=12), festival=dict(key=26, rim=40, c1=(1, .25, .6), c2=(.2, .6, 1)),
+                 neon=dict(key=44, rim=60, c1=(1, .20, .75), c2=(.15, .75, 1)), corrida=dict(key=10, rim=14, c1=(.3, .6, 1), c2=(1, .5, .2)), moedas=dict(key=8, rim=10), batalha=dict(key=60, rim=70, c1=(1, .25, .55), c2=(.15, .7, 1), n=7), final=dict(key=9, rim=8, n=5)).items():
     T[k]["holo"] = h
 
 # roteiro.json: ordem e duração em quadros. Tudo múltiplo de 12 quadros (meio segundo): os cortes caem na batida de uma música de 120 BPM

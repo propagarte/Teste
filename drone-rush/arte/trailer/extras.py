@@ -58,7 +58,9 @@ class Tela:
 
     def pt(s, p, raio, cor, alfa=1.0, soma=1.0, qual=GLOW, giro=0.0, minimo=0.0):
         x, y, z = s.pro(p)
-        if z > .1:
+        if qual in range(FUMO, FUMO + 8):  # fumaça colada na lente some, em vez de tapar o quadro
+            alfa *= min(max((z - raio * 1.3) / (raio * 2.2), 0), 1) ** 1.5
+        if z > .1 and alfa > .002:
             s.l.append((x, y, z, max(raio * s.f / z, minimo), giro, *cor, alfa, soma, qual))
 
     def risco(s, a, b, raio, cor, alfa=1.0):
@@ -211,11 +213,11 @@ def parede(s, t, raio=46.0, alto=34.0):
             u = (i + .5 * (j % 2)) * dx * (2 * math.pi * raio / (nx * dx)); y = j * dy; o = c + az(u)
             if s.pro(o + np.array([0, 0, y]))[2] < 1:
                 continue
-            on = .5 + .5 * math.sin(y * .35 - t * 3.0 + .8 * math.sin(u * .12)); k = max(0, 1 - y / alto) * (.12 + .55 * on ** 3)
+            on = .5 + .5 * math.sin(y * .35 - t * 3.0 + .8 * math.sin(u * .12)); k = max(0, 1 - y / alto) * (.30 + .95 * on ** 3)
             if k > .02:
                 q = [c + az(u + la * math.sin(g)) + np.array([0, 0, y + la * math.cos(g)]) for g in (0, math.pi / 3, 2 * math.pi / 3, math.pi)]
                 for a, b in zip(q, q[1:]):
-                    s.risco(a, b, .05, (.18, .62, 1.0), k)
+                    s.risco(a, b, .09, (.18, .62, 1.0), k)
 
 
 def fx_batalha(t, cor, z, cam, f, P):
@@ -236,14 +238,14 @@ def fx_batalha(t, cor, z, cam, f, P):
                 s.risco(A + u * max(0, k - 3.0), A + u * k, .07, tomadas.COR_TIRO[c], 5.5); s.risco(A + u * max(0, k - 2.4), A + u * k, .022, (1, 1, 1), 9)
                 s.pt(A + u * k, .55, tomadas.COR_TIRO[c], 1.3)
     for h, j in tomadas.EXPLODE:
-        d = t - h; p = np.array(tomadas.nave_batalha(j, h)[0])
-        if 0 <= d < 2.2:
-            r = np.random.default_rng(j); s.pt(p, 2.6 + 5 * d, (1.0, .52, .18), 3.0 * max(0, 1 - d / .35) ** 2)
-            for i in range(26):
-                u = r.normal(size=3); u /= np.linalg.norm(u); q = p + u * (1.5 * (1 - math.exp(-5 * d)) * r.uniform(.3, 1)) + np.array([0, 0, .7 * d]); k = max(0, 1 - d / 2.2)
-                fogo = max(0, 1 - d / .45); c = np.array([.10, .085, .11]) * (1 - fogo) + np.array([9.0, 3.4, .8]) * fogo; s.pt(q, .35 + 1.0 * d ** .6, c, .75 * k * min(1, d * 30), 0.0, FUMO + int(r.integers(8)), r.uniform(-3, 3))
-            for i in range(110):
-                u = r.normal(size=3); u /= np.linalg.norm(u); e = r.uniform(4, 15); at = lambda dd: p + u * e * (1 - math.exp(-2.4 * dd)) / 2.4 + np.array([0, 0, -4.9 * dd * dd]); s.risco(at(max(0, d - .05)), at(d), .018, (1.0, .52, .16), 8 * max(0, 1 - d / r.uniform(.5, 1.6)))
+        d = t - h; p = np.array(tomadas.nave_batalha(j, h)[0]); v = (p - np.array(tomadas.nave_batalha(j, h - .1)[0])) / .1
+        if 0 <= d < 1.5:  # os pedaços seguem o embalo que a nave tinha
+            r = np.random.default_rng(j); p = p + v * (1 - math.exp(-.9 * d)) / .9; s.pt(p, 2.2 + 4 * d, (1.0, .52, .18), 2.4 * max(0, 1 - d / .35) ** 2)
+            for i in range(24):
+                u = r.normal(size=3); u /= np.linalg.norm(u); q = p + u * (1.5 * (1 - math.exp(-5 * d)) * r.uniform(.3, 1)) + np.array([0, 0, .8 * d]); k = max(0, 1 - d / 1.5)
+                fogo = max(0, 1 - d / .40); c = np.array([.10, .085, .11]) * (1 - fogo) + np.array([8.0, 3.0, .7]) * fogo; s.pt(q, .32 + .75 * d ** .6, c, .55 * k ** 1.5 * min(1, d * 30), 0.0, FUMO + int(r.integers(8)), r.uniform(-3, 3))
+            for i in range(120):
+                u = r.normal(size=3); u /= np.linalg.norm(u); e = r.uniform(4, 13); at = lambda dd: p + u * e * (1 - math.exp(-2.4 * dd)) / 2.4 + np.array([0, 0, -4.0 * dd * dd]); s.risco(at(max(0, d - .05)), at(d), .018, (1.0, .52, .16), 9 * max(0, 1 - d / r.uniform(.4, 1.4)))
     s.fim(.5)
 
 

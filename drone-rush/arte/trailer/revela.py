@@ -144,6 +144,7 @@ def prova(arq, P, saida, lado=None, nome=None):
     if nome:
         import extras
         extras.poe(nome, k.t, c, z, cam, lente / 36 * lado, P)
+    P = {q: v(k.t) if callable(v) else v for q, v in P.items()}
     Image.fromarray((acaba(c, z, P, 0, lado) >> 8).astype("u1")).save(saida)
 
 

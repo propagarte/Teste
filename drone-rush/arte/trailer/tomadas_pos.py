@@ -7,13 +7,17 @@ def sol(az, el):
     return (math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))
 
 
+def suave(x):
+    x = min(max(x, 0), 1); return x * x * (3 - 2 * x)
+
+
 POS = dict(
     abertura=dict(exposicao=.3, brilho=.7, corte=1.0, vinheta=.3, grao=.02, foco=dict(d=.44, forca=5.5, max=30)),
     ponte=dict(sol=sol(184, 9), nevoa=dict(beta=.0016, altura=30, base=-2, ar=(.22, .25, .32), sol=(.95, .50, .24), g=.72), exposicao=.25, brilho=.45, corte=1.6, veu=.03, lut='h', sat=1.12),
-    porto2=dict(sol=sol(205, 34), nevoa=dict(beta=.00075, altura=120, base=-2, ar=(.46, .60, .80), sol=(.7, .6, .5), g=.6), exposicao=.6, brilho=.4, sat=1.1),
+    porto2=dict(sol=sol(205, 34), nevoa=dict(beta=.00075, altura=120, base=-2, ar=(.46, .60, .80), sol=(.7, .6, .5), g=.6), exposicao=lambda t: .5 + 2.0 * suave((t - 1.45) / .45), brilho=.4, sat=1.1),
     corrida=dict(sol=sol(38, 15), nevoa=dict(beta=.0011, altura=70, base=-2, ar=(.38, .36, .46), sol=(1.1, .65, .40), g=.7), exposicao=.45, brilho=.8, sat=1.08, veu=.04),
     moedas=dict(foco=dict(d=3.6, forca=10, max=12), sol=sol(172, 19), nevoa=dict(beta=.0016, altura=50, base=0, ar=(.40, .44, .52), sol=(1.2, .8, .5), g=.7), exposicao=.3, brilho=.6),
-    batalha=dict(foco=dict(d=5.2, forca=34, max=14), nevoa=dict(beta=.0042, altura=45, base=0, ar=(.030, .022, .060)), exposicao=.2, brilho=.9, corte=.8, sat=1.12, veu=.05),
+    batalha=dict(foco=dict(d=6.5, forca=60, max=14), nevoa=dict(beta=.0042, altura=45, base=0, ar=(.030, .022, .060)), exposicao=.2, brilho=.9, corte=.8, sat=1.12, veu=.05),
     final=dict(sol=sol(176, 6.8), nevoa=dict(beta=.0016, altura=60, base=-2, ar=(.24, .22, .30), sol=(1.15, .54, .24), g=.76), exposicao=.05, brilho=.55, corte=1.5, veu=.03, lut='h', sat=1.14),
     festival=dict(foco=dict(d=3.6, forca=13, max=12), nevoa=dict(beta=.004, altura=25, base=0, ar=(.020, .016, .050)), exposicao=.6, brilho=.7, corte=1.2, sat=1.1, veu=.04, feixes=.75),
     estudio=dict(exposicao=0, brilho=.6, corte=1.0, vinheta=.25, grao=.02),
