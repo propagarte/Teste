@@ -23,7 +23,7 @@ TEXTOS = dict(
     ponte=[T(10, 70, "85 TRAVESSIAS", "Por baixo, por dentro e pelo meio", y=(.30, .26), v="85|TRAVESSIAS")],
     porto=[T(16, 112, "PORTO AZUL", "Do mar aberto ao convés do navio", y=(.27, .27))],
     vale=[T(14, 112, "VALE DOS TRILHOS", "Lado a lado com a maria-fumaça", y=(.21, .22), v="VALE DOS|TRILHOS")],
-    festival=[T(14, 112, "FESTIVAL AURORA", "Rasante por cima do público", y=(.30, .24), v="FESTIVAL|AURORA")],
+    festival=[T(14, 112, "FESTIVAL AURORA", "Rasante por cima do público", y=(.20, .24), v="FESTIVAL|AURORA")],
     neon=[T(14, 122, "DISTRITO NEON", "Rente ao asfalto molhado", y=(.25, .25), v="DISTRITO|NEON")],
     corrida=[T(12, 88, "CORRIDA", "4 pistas, 14 arcos em cada uma", y=(.30, .26))],
     moedas=[T(10, 76, "MOEDAS", "Vence quem juntar mais", y=(.30, .26))],
