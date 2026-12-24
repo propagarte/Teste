@@ -3,7 +3,7 @@ extends Node3D
 
 const LUGARES := [
 	{nome = "Rua da Varanda", p = Vector3(0, 5, 23), r = 0.0},
-	{nome = "Praça da Igreja", p = Vector3(-33, 6, -58), r = 0.0},
+	{nome = "Praça da Igreja", p = Vector3(24, 7, 3), r = -PI / 2},
 	{nome = "Ponte de Pedra", p = Vector3(0, 9, -112), r = 0.0},
 	{nome = "Festival Aurora", p = Vector3(0, 6, -238), r = 0.0},
 ]
@@ -233,7 +233,11 @@ func _pediu(a: String, v) -> void:
 
 
 func _botao(n: String) -> void:
-	if modo == "" or not pronto:
+	if not pronto:
+		return
+	if modo == "":
+		if n == "pausa" and tela.atual == "menu" and Comandos.controle >= 0 and Input.is_joy_button_pressed(Comandos.controle, JOY_BUTTON_START):
+			comeca("livre")
 		return
 	if get_tree().paused:
 		if n == "pausa":
@@ -304,6 +308,8 @@ func _controle(ligado: bool, nome: String) -> void:
 	hud.mostra_toque = not ligado
 	if ligado:
 		hud.diz("Controle conectado", nome)
+		if tela.atual != "":
+			tela._foca()
 	elif modo != "" and drone.ativo:
 		pausa()
 

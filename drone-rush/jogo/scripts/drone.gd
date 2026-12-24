@@ -31,6 +31,7 @@ var _motor: AudioStreamPlayer
 var _vento: AudioStreamPlayer
 var _rastros: Array[Node3D] = []
 var _semente := randf() * 100.0
+var _tempo := 0.0
 
 
 func _ready() -> void:
@@ -175,7 +176,8 @@ func _physics_process(dt: float) -> void:
 	var alvo := base * (pedido * vm)
 	alvo.y = Comandos.sobe * (2.2 if prec else (6.0 if Comandos.sobe > 0.0 else 4.6))
 	# respiração do pairar: brisa leve quando os comandos estão soltos
-	var t := Time.get_ticks_msec() * 0.001 + _semente
+	_tempo += dt
+	var t := _tempo + _semente
 	if pedido.length() < 0.05:
 		alvo += Vector3(sin(t * 0.9), sin(t * 1.3) * 0.7, cos(t * 0.7)) * 0.045
 	# limite do mapa: a contenção cresce e empurra de volta
@@ -213,17 +215,20 @@ func _physics_process(dt: float) -> void:
 	var antes := vel
 	move_and_slide()
 	pousado = false
+	var pancada := 0.0
 	for i in get_slide_collision_count():
 		var n := get_slide_collision(i).get_normal()
-		var vn := antes.dot(n)
 		if n.y > 0.7 and antes.length() < 3.0:
 			pousado = true
+		# a velocidade já corrigida: vários contatos com a mesma parede contam como um só
+		var vn := vel.dot(n)
 		if vn < 0.0:
 			vel -= n * vn * (1.18 if vn < -2.0 else 1.0)
 			acel -= n * minf(acel.dot(n), 0.0)
-			if vn < -1.6:
-				vel *= 0.82
-				bateu.emit(-vn)
+			pancada = maxf(pancada, -vn)
+	if pancada > 1.6:
+		vel *= 0.82
+		bateu.emit(pancada)
 	var loc := base.inverse() * acel
 	var vl := base.inverse() * vel
 	var inc := Vector2(loc.x / 9.8 * 0.75 + vl.x * 0.017, loc.z / 9.8 * 0.75 + vl.z * 0.017)

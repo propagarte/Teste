@@ -129,6 +129,19 @@ func _ready() -> void:
 	Comandos.roteiro = {sobe = -1.0}
 	await passos(420)
 	ok(d.global_position.y > 0.1 and d.global_position.y < 0.6 and d.pousado, "pousa na rua (y = %.2f)" % d.global_position.y)
+	# muitos pousos, com a brisa em fases diferentes: nenhum pode quicar alto nem deixar de assentar
+	var quique := 0.0
+	var firmes := 0
+	for k in 12:
+		d.coloca(Vector3(-0.6 + 0.11 * k, 3.0 + 0.23 * k, 18.0 + 0.37 * k), 0.4 * k)
+		var tocou := false
+		for n2 in 300:
+			await get_tree().physics_frame
+			tocou = tocou or d.global_position.y < 0.2
+			if tocou:
+				quique = maxf(quique, d.global_position.y - 0.17)
+		firmes += int(d.pousado)
+	ok(firmes == 12 and quique < 0.25, "12 pousos seguidos assentam sem quicar (maior quique %.2f m, %d firmes)" % [quique, firmes])
 	d.coloca(Vector3(140, 20, 0), 0.0)
 	Comandos.roteiro = {lado = 1.0}
 	await passos(600)

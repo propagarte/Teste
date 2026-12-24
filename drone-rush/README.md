@@ -1,0 +1,76 @@
+# Drone Rush para Android
+
+Versão nativa do Drone Rush, feita para o Galaxy S24 Ultra com Godot 4.8 (Vulkan) e modelos criados no Blender.
+O plano completo, comparado item a item com o guia da V5, está em [docs/PLANO.md](docs/PLANO.md).
+
+## Instalar no celular
+
+1. Copie o `DroneRush.apk` para o S24 Ultra (Drive, WhatsApp ou cabo) e toque nele em **Meus Arquivos**.
+2. O Android vai pedir para permitir a instalação por esse aplicativo. Autorize e toque em **Instalar**.
+3. Se a tela avisar que o **Bloqueador automático** impediu a instalação, desligue-o em Configurações › Segurança e privacidade, instale e ligue de novo.
+
+O jogo não usa internet, câmera nem microfone. A única permissão é a de vibração.
+
+## Como jogar
+
+| | Personalizado (padrão) | Modo 2 |
+|---|---|---|
+| Analógico esquerdo | Sobe, desce e desliza | Sobe, desce e gira |
+| Analógico direito | Avança, recua e gira | Avança, recua e desliza |
+
+| Ação | Tela | Controle Bluetooth | Teclado |
+|---|---|---|---|
+| Trocar câmera | FPV / 3ª | X | C |
+| Inclinar a lente | Arrastar no centro ou setas | Cruz para cima e para baixo | I / K |
+| Olhar o chão e voltar | 90° / 0° | Cruz para a esquerda | G |
+| Nivelar a lente | Tocar na mira | Cruz para a direita | J |
+| Precisão | Botão Precisão | LT | Shift |
+| Mapa | Tocar no minimapa | Select | M |
+| Reposicionar | Pausa › Reposicionar | Y | R |
+| Limpar a tela para filmar | Botão vermelho; toque na tela para voltar | RB | V |
+| Pausar | Botão de pausa ou voltar do Android | Start | Esc ou P |
+
+Para gravar um vídeo, limpe a tela e use o gravador do próprio Samsung.
+
+## Pastas
+
+| Pasta | O que tem |
+|---|---|
+| `jogo/` | Projeto Godot: abra o `project.godot` no Godot 4.8 |
+| `arte/` | Programas em Python que criam texturas, casas, árvores, drone, terreno e sons no Blender |
+| `ferramentas/` | Geração do APK sem Android Studio |
+| `docs/` | Plano e imagens |
+
+## Gerar de novo
+
+```bash
+# modelos e texturas (Python com o pacote bpy 5.3)
+python arte/texturas.py jogo/texturas
+python arte/casas.py            # aceita nomes: casa_a igreja ...
+python arte/natureza.py
+python arte/cena.py
+python arte/drone.py
+python arte/mundo.py
+python arte/sons.py jogo/audio
+
+# testes de voo, colisão, travessias, corrida e treinamento
+godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn
+
+# imagens de conferência
+godot --path jogo --rendering-method mobile res://testes/captura.tscn -- pasta rua festival
+
+# APK assinado
+GODOT=/caminho/do/godot ferramentas/gera_apk.sh
+```
+
+O APK usa a chave de teste `ferramentas/teste.keystore` (senha pública "android"). Ela serve só para instalar no seu aparelho. Para a Google Play será preciso criar uma chave própria e guardá-la fora do repositório.
+
+## O que foi testado e o que não foi
+
+- Voo, freio, colisões, limites, travessias, corrida, treinamento e a rota Vila › casa da varanda › ponte › Festival passam em testes automáticos no motor do jogo.
+- As imagens foram geradas pelo mesmo renderizador usado no Android, rodando em computador e sem placa de vídeo.
+- **O APK ainda não rodou em um celular.** Fluidez, aquecimento, toque com dois polegares, controle Bluetooth e vibração precisam ser conferidos no S24 Ultra.
+
+## Licenças
+
+Modelos, texturas, sons e música são originais deste projeto. As fontes Barlow e Barlow Condensed usam a licença OFL (`jogo/fontes/LICENCA-OFL-Barlow.txt`). O Godot usa a licença MIT.

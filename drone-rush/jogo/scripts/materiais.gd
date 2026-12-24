@@ -97,7 +97,7 @@ static func _cria(nome: String, luz: String) -> Material:
 		"led_tras": return _luminoso(Color(1.0, 0.08, 0.04), 2.6)
 		"luz":
 			return _sh("superficie", {t_cor = tex("reboco_cor"), t_normal = tex("reboco_normal"), t_orm = tex("reboco_orm"), cor = Color(0.95, 0.8, 0.6), relevo = 0.0,
-				emissao = Color(1.0, 0.72, 0.42) , emissao_noite = 0.85, rugosidade = 0.5})
+				emissao = Color(2.0, 1.45, 0.88), emissao_noite = 0.85, rugosidade = 0.5})
 		"vidro_lampiao":
 			var m := StandardMaterial3D.new()
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

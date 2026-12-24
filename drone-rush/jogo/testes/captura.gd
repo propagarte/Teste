@@ -9,9 +9,10 @@ const CENAS := {
 	"terceira": {p = Vector3(1.0, 4.2, 6), r = 0.12, fpv = false},
 	"rua": {p = Vector3(-1.5, 2.6, 4), r = 0.0, fpv = false, vel = Vector3(0, 0, -9), inc = 6.0},
 	"casa": {p = Vector3(0.4, 1.9, -36.2), r = 0.35, fpv = true, inc = -4.0},
+	"sala": {p = Vector3(3.6, 1.8, -39.6), r = 0.95, fpv = true, inc = -6.0},
 	"porta": {p = Vector3(0, 1.7, -27.0), r = 0.0, fpv = false},
-	"praca": {p = Vector3(-24, 5, -56), r = 0.7, fpv = false, inc = 4.0},
-	"igreja": {p = Vector3(-33, 6, -56), r = 0.0, fpv = false, inc = 8.0},
+	"praca": {p = Vector3(-33, 6, -56), r = 0.0, fpv = false, inc = 8.0},
+	"igreja": {p = Vector3(20, 6, 8), r = -1.35, fpv = false, inc = 8.0},
 	"ponte": {p = Vector3(-26, 4.5, -128), r = -0.7, fpv = false, inc = 0.0},
 	"arco_ponte": {p = Vector3(-14, 0.6, -152), r = -PI / 2, fpv = false, inc = 3.0},
 	"alto": {p = Vector3(20, 46, 60), r = 0.18, fpv = true, inc = -20.0},
@@ -52,6 +53,7 @@ func _ready() -> void:
 		if j.tela._carga.text != et:
 			et = j.tela._carga.text
 			print("%6.1f s  %s" % [(Time.get_ticks_msec() - t0) / 1000.0, et])
+	j.clima.amb.sky.process_mode = Sky.PROCESS_MODE_QUALITY # com poucos quadros, o reflexo do céu precisa sair de uma vez
 	print("carregou em %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	for n: String in quais:
 		t0 = Time.get_ticks_msec()

@@ -108,9 +108,9 @@ func _bt(t: String, cb: Callable, tam := 26, alto := 56.0) -> Button:
 	return b
 
 
-func _principal(b: Button) -> Button:
-	b.add_theme_stylebox_override("normal", _caixa(LA))
-	b.add_theme_stylebox_override("hover", _caixa(LA.lightened(0.15)))
+func _principal(b: Button, c := LA) -> Button:
+	b.add_theme_stylebox_override("normal", _caixa(c))
+	b.add_theme_stylebox_override("hover", _caixa(c.lightened(0.15)))
 	for e in ["font_color", "font_focus_color", "font_hover_color"]:
 		b.add_theme_color_override(e, Color(0.10, 0.05, 0.01))
 	return b
@@ -375,7 +375,7 @@ func _tela_ajustes() -> Control:
 		abas[i].visible = i == 0
 		abas[i].set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		corpo.add_child(abas[i])
-	topo.add_child(_principal(_bt("Pronto", volta, 24, 52)))
+	topo.add_child(_principal(_bt("Pronto", volta, 24, 52), TXT))
 	return c
 
 
@@ -473,7 +473,7 @@ func _tela_mapa() -> Control:
 	var t := _rot("Mapa", 44, TXT, _f_t)
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
 	topo.add_child(t)
-	topo.add_child(_principal(_bt("Voltar ao voo", func(): pediu.emit("continuar", null), 24, 52)))
+	topo.add_child(_principal(_bt("Voltar ao voo", func(): pediu.emit("continuar", null), 24, 52), TXT))
 	v.add_child(topo)
 	var h := _linha(36)
 	v.add_child(h)

@@ -6,6 +6,7 @@ signal passou(indice: int, centro: bool)
 signal terminou(r: Dictionary)
 
 const PISTA := "vila_do_sol"
+const CENTRO := 0.62
 const NOTAS := [0, 3, 5, 7, 10, 12, 15, 12, 10, 7, 10, 12, 15, 19]
 
 var arcos: Array[Dictionary] = []
@@ -47,6 +48,18 @@ func monta(lista: Array) -> void:
 		m.basis = Basis.looking_at(dir) * Basis(Vector3.RIGHT, PI / 2)
 		m.position = p
 		add_child(m)
+		# o centro dourado: acertar aqui vale a harmonia
+		var tc := TorusMesh.new()
+		tc.outer_radius = 0.66
+		tc.inner_radius = 0.61
+		tc.rings = 32
+		tc.ring_segments = 8
+		var mc := MeshInstance3D.new()
+		mc.mesh = tc
+		mc.material_override = mat
+		mc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mc.set_instance_shader_parameter("cor", Color(1.0, 0.62, 0.12, 0.9))
+		m.add_child(mc)
 		arcos.append({p = p, n = dir, r = float(a[3]), malha = m})
 	_fantasma = Drone.monta_modelo()
 	var fm := StandardMaterial3D.new()
@@ -89,6 +102,7 @@ func _pinta() -> void:
 	for i in arcos.size():
 		var m: MeshInstance3D = arcos[i].malha
 		m.visible = i >= atual and i < atual + 3
+		m.get_child(0).visible = i == atual
 		m.set_instance_shader_parameter("cor", [Color(0.08, 0.62, 1.0, 1.0), Color(1.0, 0.66, 0.08, 0.75), Color(0.9, 0.9, 1.0, 0.18)][clampi(i - atual, 0, 2)])
 
 
@@ -107,7 +121,7 @@ func passo(p: Vector3, rumo: float, dt: float) -> void:
 	if (s0 < 0.0 and s1 >= 0.0) or (not oficial and s0 > 0.0 and s1 <= 0.0):
 		var q := _antes.lerp(p, s0 / (s0 - s1)).distance_to(a.p)
 		if q <= a.r:
-			var c: bool = q < 0.62
+			var c: bool = q < CENTRO
 			centros += int(c)
 			var i := atual
 			atual += 1

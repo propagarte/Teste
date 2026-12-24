@@ -5,7 +5,7 @@ extends Control
 signal botao(nome: String)
 
 const BR := Color(1, 1, 1, 0.94)
-const FR := Color(1, 1, 1, 0.58)
+const FR := Color(1, 1, 1, 0.78)
 const LA := Color(1.0, 0.52, 0.16)
 const AZ := Color(0.20, 0.72, 1.0)
 const VID := Color(0.03, 0.04, 0.06, 0.38)
@@ -156,7 +156,7 @@ func _txt(f: Font, p: Vector2, t: String, tam: int, c: Color, al := HORIZONTAL_A
 		p.x -= w * 0.5
 	elif al == HORIZONTAL_ALIGNMENT_RIGHT:
 		p.x -= w
-	draw_string(f, p + Vector2(0, 1.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(0, 0, 0, 0.45 * c.a))
+	draw_string_outline(f, p + Vector2(0, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 6, Color(0.02, 0.03, 0.05, 0.40 * c.a))
 	draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, c)
 
 
@@ -371,7 +371,9 @@ func _seta(alvo: Vector3, cor: Color, nome: String) -> void:
 		var u := v.normalized()
 		var n := u.orthogonal()
 		draw_colored_polygon(PackedVector2Array([p + u * 22, p - u * 10 + n * 15, p - u * 3, p - u * 10 - n * 15]), cor)
-		_txt(_f1, p - u * 34 + Vector2(0, 7), rot, 20, BR, HORIZONTAL_ALIGNMENT_CENTER)
+		# o texto fica do lado de dentro da seta, sem encostar nela
+		var meia := _f1.get_string_size(rot, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x * 0.5
+		_txt(_f1, p - Vector2(u.x * (meia + 26.0), u.y * 34.0) + Vector2(0, 7), rot, 20, BR, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		draw_arc(q, 12, 0, TAU, 32, cor, 3.0, true)
 		_txt(_f1, q + Vector2(0, -20), rot, 20, BR, HORIZONTAL_ALIGNMENT_CENTER)

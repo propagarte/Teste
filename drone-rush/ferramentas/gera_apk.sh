@@ -29,6 +29,11 @@ open(arq, "w").write(t)
 P
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$chave" GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
 rm -f "$apk"
-${TELA:-} "$godot" ${TELA:+--rendering-method mobile} ${TELA:---headless} --path "$aqui/jogo" --export-release Android "$apk"
+# com TELA="xvfb-run -a" (ou numa máquina com monitor, TELA=env) o Godot tem placa de vídeo e já inclui os shaders prontos no APK
+if [ -n "${TELA:-}" ]; then
+	$TELA "$godot" --rendering-method mobile --path "$aqui/jogo" --export-release Android "$apk"
+else
+	"$godot" --headless --path "$aqui/jogo" --export-release Android "$apk"
+fi
 apksigner verify --verbose "$apk" 2>/dev/null | head -5
 ls -la "$apk"

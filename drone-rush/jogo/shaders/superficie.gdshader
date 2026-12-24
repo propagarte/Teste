@@ -34,7 +34,7 @@ void fragment() {
 	vec2 uv = UV / metros;
 	vec3 c = texture(t_cor, uv).rgb;
 	vec3 orm = texture(t_orm, uv).rgb;
-	vec3 tinta = tingir == 1 ? cor_parede : (tingir == 2 ? cor_tinta : vec3(1.0));
+	vec3 tinta = tingir == 1 ? cor_parede : (tingir == 2 ? cor_tinta * 1.45 : vec3(1.0));
 	c *= cor * tinta;
 	c *= mix(vec3(1.0), COLOR.rgb, usa_cor_vertice);
 	float rug = orm.g * rugosidade;
