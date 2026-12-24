@@ -28,6 +28,9 @@ var _vagas: Array[Dictionary] = []     # lâmpada real -> qual ponto de luz ela 
 var _quer: Array = []
 var _forca_lamp := 1.0
 var _id_viaduto := -1
+var _casas_perto: Array[MeshInstance3D] = []
+var _casas_longe: Array[MeshInstance3D] = []
+var _casas_distantes: Array[MeshInstance3D] = []
 
 const COR_POSTE := Color(1.0, 0.70, 0.40)
 
@@ -119,7 +122,7 @@ const LONGE := {"reboco": [0.58, 0.55, 0.48, 1], "barra": [0.56, 0.53, 0.47, 2],
 	"parede_pedra": [0.24, 0.20, 0.15, 0], "azulejo": [0.28, 0.35, 0.42, 0], "luz": [1.0, 1.0, 1.0, 3]}
 
 
-## Além de 120 m, cada casa vira uma malha só, sem as telhas uma a uma (elas são três quartos dos triângulos).
+## A partir de certa distância (Config), cada casa vira uma malha só, sem as telhas uma a uma (elas são três quartos dos triângulos).
 func _de_longe(m: MeshInstance3D, p: Dictionary, t: Transform3D, cores: Array) -> void:
 	if not p.has("longe"):
 		var pv := PackedVector3Array()
@@ -160,21 +163,54 @@ func _de_longe(m: MeshInstance3D, p: Dictionary, t: Transform3D, cores: Array) -
 		var mt := ShaderMaterial.new()
 		mt.shader = load("res://shaders/casa_longe.gdshader")
 		p.longe.surface_set_material(0, mt)
-	var l := MeshInstance3D.new()
-	l.mesh = p.longe
-	l.transform = t
-	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	l.custom_aabb = m.mesh.get_aabb() # mesmo centro: a troca acontece no mesmo quadro
-	l.visibility_range_begin = 120.0
-	m.visibility_range_end = 120.0
-	l.set_instance_shader_parameter("cor_parede", cores[0])
-	l.set_instance_shader_parameter("cor_tinta", cores[1])
-	l.set_instance_shader_parameter("lampada", cores[2])
-	pai.add_child(l)
+		# do outro lado do rio só se veem paredes e telhado: ficam os triângulos que passam de um palmo quadrado
+		var gp := []
+		gp.resize(Mesh.ARRAY_MAX)
+		var gv := PackedVector3Array()
+		var gn := PackedVector3Array()
+		var gc := PackedColorArray()
+		var gu := PackedVector2Array()
+		for k in range(0, pv.size(), 3):
+			if (pv[k + 1] - pv[k]).cross(pv[k + 2] - pv[k]).length() < 0.24 or pu[k].x == 0.0:
+				continue
+			for j in 3:
+				gv.append(pv[k + j])
+				gn.append(pn[k + j])
+				gc.append(pc[k + j])
+				gu.append(pu[k + j])
+		gp[Mesh.ARRAY_VERTEX] = gv
+		gp[Mesh.ARRAY_NORMAL] = gn
+		gp[Mesh.ARRAY_COLOR] = gc
+		gp[Mesh.ARRAY_TEX_UV] = gu
+		p.distante = ArrayMesh.new()
+		p.distante.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, gp)
+		p.distante.surface_set_material(0, mt)
+	_casas_perto.append(m)
+	for malha: Mesh in [p.longe, p.distante]:
+		var l := MeshInstance3D.new()
+		l.mesh = malha
+		l.transform = t
+		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l.custom_aabb = m.mesh.get_aabb() # mesmo centro: a troca acontece no mesmo quadro
+		l.set_instance_shader_parameter("cor_parede", cores[0])
+		l.set_instance_shader_parameter("cor_tinta", cores[1])
+		l.set_instance_shader_parameter("lampada", cores[2])
+		pai.add_child(l)
+		(_casas_longe if malha == p.longe else _casas_distantes).append(l)
 
 
 ## A sombra das construções sai de uma malha simples (a mesma da colisão), dezenas de vezes mais leve que as telhas.
 func _sombra(m: MeshInstance3D, p: Dictionary, t: Transform3D) -> void:
+	malha_sombra(p)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var s := MeshInstance3D.new()
+	s.mesh = p.sombra
+	s.transform = t * Transform3D(Basis().scaled(Vector3(0.993, 1.0, 0.993)), Vector3(0, -0.07, 0))
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	pai.add_child(s)
+
+
+func malha_sombra(p: Dictionary) -> Mesh:
 	if not p.has("sombra"):
 		var ar := []
 		ar.resize(Mesh.ARRAY_MAX)
@@ -186,12 +222,7 @@ func _sombra(m: MeshInstance3D, p: Dictionary, t: Transform3D) -> void:
 		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
 		am.surface_set_material(0, mt)
 		p.sombra = am
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var s := MeshInstance3D.new()
-	s.mesh = p.sombra
-	s.transform = t * Transform3D(Basis().scaled(Vector3(0.993, 1.0, 0.993)), Vector3(0, -0.07, 0))
-	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	pai.add_child(s)
+	return p.sombra
 
 
 func _forma(f: Shape3D, t: Transform3D) -> void:
@@ -211,6 +242,8 @@ func _passo(v: float, texto: String) -> void:
 
 
 func monta() -> void:
+	# só o que anda no passo da física (carros, trens, drones) é interpolado; o resto é posto direto na imagem
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	d = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/mundo.json"))
 	_estatico = StaticBody3D.new()
 	_estatico.name = "Estatico"
@@ -317,14 +350,27 @@ func _mobiliario() -> void:
 				ts.append(tr)
 				_forma(p.forma, tr)
 				_lampadas.append(tr * v3(p.dados.pontos.lampada))
-		multi(p.malha, ts)
+		# por quadras: só as próximas são desenhadas; de longe, o clarão no chão basta
+		var qd := {}
+		for tr: Transform3D in ts:
+			var ch := Vector2i(floori(tr.origin.x / 60.0), floori(tr.origin.z / 60.0))
+			if not qd.has(ch):
+				qd[ch] = []
+			qd[ch].append(tr)
+		for ch in qd:
+			var perto := multi(p.malha, qd[ch])
+			perto.visibility_range_end = 170.0
+			perto.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var so := multi(malha_sombra(p), qd[ch])
+			so.visibility_range_end = 70.0
+			so.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	var b := peca("banco")
 	var tb: Array = []
 	for q in d.bancos:
 		var tr := giro(q[2], Vector3(q[0], 0.0, q[1]))
 		tb.append(tr)
 		_forma(b.forma, tr)
-	multi(b.malha, tb)
+	multi(b.malha, tb).visibility_range_end = 220.0
 	for i in d.barcos.size():
 		var q: Array = d.barcos[i]
 		var m := poe(q[0], giro(q[3], Vector3(q[1], d.agua + 0.32, q[2])), [Color(0.95, 0.92, 0.85), Color(0.85, 0.15, 0.1), Color(0.95, 0.75, 0.15)][i % 3],
@@ -473,7 +519,7 @@ func _faz_capim(ch: Vector2i, nivel: int, dens: float) -> MultiMeshInstance3D:
 
 func atualiza(cam: Vector3, dt: float, tudo := false) -> void:
 	var c2 := Vector2(cam.x, cam.z)
-	var nv := Config.nivel()
+	var nv := Config.cena()
 	var alc: float = nv.capim
 	var bl: float = d.capim.bloco
 	if c2.distance_to(_capim_centro) > 3.0 or tudo:
@@ -556,7 +602,14 @@ func lampadas(forca: float) -> void:
 
 
 func aplica_qualidade() -> void:
-	var n := Config.nivel()
+	var n := Config.cena()
+	for m in _casas_perto:
+		m.visibility_range_end = n.casas
+	for m in _casas_longe:
+		m.visibility_range_begin = n.casas
+		m.visibility_range_end = n.casas * 2.2
+	for m in _casas_distantes:
+		m.visibility_range_begin = n.casas * 2.2
 	for m in _arv_mmi:
 		m.visibility_range_end = n.arvores
 	for m in _imp_mmi:

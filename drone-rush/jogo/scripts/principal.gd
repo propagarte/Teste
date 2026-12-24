@@ -30,8 +30,13 @@ var pronto := false
 var _escala := 1.0
 var _t_adapta := 0.0
 var _soma := 0.0
+var _soma_cpu := 0.0
 var _n := 0
-var _estavel := 0.0
+var _pior := 0.0
+var _folga := 0.0      ## segundos seguidos dentro da meta
+var _aperto_t := 0.0   ## segundos seguidos abaixo da meta
+var _provou := 0.0     ## uma melhoria acabou de ser tentada
+var _espera := 0.0     ## tempo até poder tentar outra
 var _fps: Label
 var _inicio := 0
 var _area := ""
@@ -482,6 +487,7 @@ func aplica_graficos(tudo := false) -> void:
 	var q := [Config.d.qualidade, Config.d.fps]
 	if tudo or _qual.get("q") != q:
 		_qual.q = q
+		Config.aperto = 0
 		var n := Config.nivel()
 		var v := get_viewport()
 		v.msaa_3d = Viewport.MSAA_4X if n.msaa == 2 else Viewport.MSAA_2X
@@ -500,40 +506,94 @@ func aplica_graficos(tudo := false) -> void:
 		clima.atualiza(camera.global_position, true)
 
 
-## Mede o tempo real da GPU e ajusta a resolução 3D para caber no quadro.
+## A cada meio segundo compara os quadros entregues com a meta. Se faltar, baixa a resolução 3D (gargalo na placa de vídeo) ou simplifica a cena
+## (gargalo no processador, ou resolução já no mínimo). Com folga por alguns segundos, devolve a qualidade; se a tentativa derrubar os quadros, desiste dela por um tempo.
 func _adapta(dt: float) -> void:
 	var vp := get_viewport()
 	_soma += RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
+	_soma_cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu() + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	_n += 1
 	_t_adapta += dt
-	var gpu := _soma / _n
-	var cabe: float = 1000.0 / Config.d.fps * 0.82
-	# aperto forte não espera a média de meio segundo
-	if _t_adapta < 0.5 and not (_n >= 3 and _t_adapta > 0.1 and maxf(gpu, _t_adapta * 1000.0 / _n * 0.8 if gpu < 0.05 else 0.0) > cabe * 1.45):
+	_pior = maxf(_pior, dt)
+	if _t_adapta < 0.5:
 		return
+	var gpu := _soma / _n
+	var cpu := _soma_cpu / _n
 	var fps := _n / _t_adapta
+	var trecho := _t_adapta
+	var pior := _pior
 	_soma = 0.0
+	_soma_cpu = 0.0
 	_n = 0
 	_t_adapta = 0.0
+	_pior = 0.0
 	if _fps.visible:
-		_fps.text = "%d qps   GPU %.1f ms   escala %d%%" % [roundi(fps), gpu, roundi(_escala * 100)]
-	if not Config.d.adaptavel or get_tree().paused:
+		_fps.text = "%d qps   GPU %.1f ms   CPU %.1f ms   nitidez %d%%%s\n%d desenhos   %d mil triângulos" % [roundi(fps), gpu, cpu, roundi(_escala * 100), "   cena -%d" % Config.aperto if Config.aperto else "",
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0)]
+	if get_tree().paused:
+		_folga = 0.0
+		return
+	if modo != "" and drone.ativo:
+		_anota(_nome_area(drone.global_position), trecho, fps, gpu, cpu, pior)
+	if not Config.d.adaptavel:
 		return
 	var alvo: float = Config.nivel().escala
-	var pesado: bool = gpu > cabe if gpu > 0.05 else fps < Config.d.fps * 0.88
-	var leve: bool = gpu < cabe * 0.72 if gpu > 0.05 else fps > Config.d.fps * 0.97
-	var nova := _escala
-	if pesado:
-		# o custo cai com a área: desce de uma vez para o tamanho que cabe
-		nova = clampf(_escala * sqrt(cabe / gpu) * 0.99 if gpu > 0.05 else _escala - 0.1, 0.5, _escala - 0.03) if _escala > 0.53 else 0.5
-		_estavel = 0.0
-	elif leve:
-		_estavel += 0.5
-		if _estavel >= 3.0 and _escala < alvo:
-			nova = minf(alvo, _escala + 0.05)
-			_estavel = 0.0
+	var minimo := minf(0.45, alvo)
+	var quadro: float = 1000.0 / Config.d.fps
+	_espera = maxf(0.0, _espera - trecho)
+	if fps < Config.d.fps * 0.93:
+		_folga = 0.0
+		_aperto_t += trecho
+		if _provou > 0.0: # a última melhoria foi demais: volta atrás e só tenta de novo daqui a pouco
+			_espera = 25.0
+		if _aperto_t < 1.0 and fps > Config.d.fps * 0.8:
+			return # um tropeço isolado não muda nada
+		_aperto_t = 0.0
+		var na_gpu := gpu > quadro * 0.6 or gpu < 0.05
+		if na_gpu and _escala > minimo + 0.01:
+			# o custo cai com a área: desce de uma vez para o tamanho que cabe
+			var f := sqrt(clampf(quadro * 0.85 / maxf(gpu, 0.1), 0.5, 0.97)) if gpu > 0.05 else 0.9
+			_muda_escala(maxf(minimo, _escala * f))
+		elif Config.aperto < 2:
+			Config.aperto += 1
+			_aplica_cena()
 	else:
-		_estavel = 0.0
-	if not is_equal_approx(nova, _escala):
-		_escala = nova
-		vp.scaling_3d_scale = _escala
+		_aperto_t = 0.0
+		_folga += trecho
+		_provou = maxf(0.0, _provou - trecho)
+		if _folga >= 4.0 and _espera <= 0.0 and (gpu < quadro * 0.72 or gpu < 0.05):
+			_folga = 0.0
+			_provou = 3.0
+			if _escala < minf(alvo, 0.6):
+				_muda_escala(minf(alvo, _escala + 0.06))
+			elif Config.aperto > 0 and gpu < quadro * 0.6:
+				Config.aperto -= 1
+				_aplica_cena()
+			elif _escala < alvo:
+				_muda_escala(minf(alvo, _escala + 0.06))
+
+
+func _muda_escala(x: float) -> void:
+	_escala = x
+	get_viewport().scaling_3d_scale = x
+
+
+## Simplifica ou devolve detalhes da cena: sombras, árvores, casas, grama e pessoas.
+func _aplica_cena() -> void:
+	get_viewport().mesh_lod_threshold = Config.cena().lod
+	clima.aplica_qualidade()
+	mundo.aplica_qualidade()
+	mundo.festival.aplica_qualidade()
+
+
+## Guarda a fluidez de cada região, para o relatório em Ajustes.
+func _anota(area: String, t: float, fps: float, gpu: float, cpu: float, pior: float) -> void:
+	var m: Dictionary = tela.medidas.get_or_add(area, {t = 0.0, q = 0.0, gpu = 0.0, cpu = 0.0, esc = 0.0, min = 999.0, pior = 0.0})
+	m.t += t
+	m.q += fps * t
+	m.gpu += gpu * t
+	m.cpu += cpu * t
+	m.esc += _escala * t
+	if m.t > 3.0: # os primeiros segundos incluem a chegada
+		m.min = minf(m.min, fps)
+		m.pior = maxf(m.pior, pior * 1000.0)

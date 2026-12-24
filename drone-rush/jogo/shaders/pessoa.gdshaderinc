@@ -8,6 +8,7 @@ uniform sampler2D t_normal : hint_normal, filter_linear_mipmap, repeat_disable;
 uniform sampler2D t_ossos : filter_nearest, repeat_disable;
 uniform float quadros = 48.0;
 uniform float ritmo = 0.25; // voltas da animação por batida
+uniform vec2 faixa = vec2(-1.0, 1.0e6); // de que distância até que distância da câmera este nível de detalhe aparece
 varying vec3 cima;
 varying vec4 baixo;
 varying vec3 raio;
@@ -17,6 +18,9 @@ mat4 osso(int b, int linha) {
 }
 
 mat4 junta(ivec4 b, vec4 w, int linha) {
+#ifdef UM_OSSO
+	return osso(w.x >= w.y ? b.x : b.y, linha);
+#endif
 	mat4 m = osso(b.x, linha) * w.x;
 	m += osso(b.y, linha) * w.y;
 #ifdef QUATRO_OSSOS
@@ -32,7 +36,9 @@ void vertex() {
 	vec4 c = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz + vec3(0.0, 0.9, 0.0), 1.0));
 	float mx = 1.5 * PROJECTION_MATRIX[0][0];
 	float my = 1.5 * abs(PROJECTION_MATRIX[1][1]);
-	if (abs(c.x) > abs(c.w) + mx || abs(c.y) > abs(c.w) + my || c.w < -1.5) { // fora da tela: nem consulta os ossos
+	// a troca de nível é decidida aqui, pessoa por pessoa e com a mesma conta em todos os níveis: ninguém some nem aparece em dobro
+	float longe = distance(MODEL_MATRIX[3].xyz + vec3(0.0, 1.0, 0.0), MAIN_CAM_INV_VIEW_MATRIX[3].xyz) * (0.90 + 0.20 * fract(MODEL_MATRIX[3].x * 3.7 + MODEL_MATRIX[3].z * 5.3));
+	if (longe < faixa.x || longe >= faixa.y || abs(c.x) > abs(c.w) + mx || abs(c.y) > abs(c.w) + my || c.w < -1.5) { // fora da faixa ou da tela: nem consulta os ossos
 		VERTEX = vec3(0.0);
 		raio = vec3(0.0);
 		cima = vec3(0.0);

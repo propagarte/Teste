@@ -55,7 +55,12 @@ static func _osso(im: Image, b: int, f: int) -> Transform3D:
 func atualiza(cam: Vector3, batida: float) -> void:
 	for m in _m:
 		var d := cam.distance_to(m.t.origin)
-		var n := 0 if d < 26.0 else (1 if d < 60.0 else 2)
+		var n := 0 if d < 8.0 else (3 if d < 26.0 else (1 if d < 55.0 else 2))
+		m.no.visible = d < 150.0
+		for k in m.presos:
+			k.no.visible = d < 90.0
+		if d > 150.0:
+			continue
 		if n != m.n:
 			m.n = n
 			m.mm.mesh = m.p.malhas[n]

@@ -10,6 +10,7 @@ const CENAS := {
 	"hangar4": {menu = "hangar", modelo = 4},
 	"voo1": {p = Vector3(1.0, 4.2, 6), r = 0.12, fpv = false, modelo = 1, vel = Vector3(0, 0, -12)},
 	"ajustes": {menu = "ajustes"},
+	"relatorio": {menu = "relatorio"},
 	"decolagem": {p = Vector3(0, 5, 23), r = 0.0, fpv = true},
 	"terceira": {p = Vector3(1.0, 4.2, 6), r = 0.12, fpv = false},
 	"rua": {p = Vector3(-1.5, 2.6, 4), r = 0.0, fpv = false, vel = Vector3(0, 0, -9), inc = 6.0},
@@ -49,6 +50,9 @@ const CENAS := {
 	"neon_mercado": {p = Vector3(202, 3.2, -287), r = PI, fpv = false},
 	"neon_vagas": {p = Vector3(202, 2.4, -309), r = 0.0, fpv = false},
 	"neon_estacao": {p = Vector3(352, 13.4, -326), r = PI, fpv = false},
+	"neon_trem": {p = Vector3(352, 16, -270), r = PI, fpv = false, segue = "neon", de = Vector3(9, 2.5, 13), hud = false},
+	"publico_dia": {livre = Vector3(4, 3.2, -322), alvo = Vector3(-3, 1.4, -335), p = Vector3(-20, 14, -330), r = 0.0, fpv = false, luz = 1},
+	"publico_noite": {livre = Vector3(4, 3.2, -322), alvo = Vector3(-3, 1.4, -335), p = Vector3(-20, 14, -330), r = 0.0, fpv = false},
 	"neon_passarela": {p = Vector3(290, 24.0, -240), r = 0.0, fpv = false, inc = -4.0},
 	"neon_viaduto": {p = Vector3(290, 4.0, -384), r = 0.0, fpv = false, inc = 2.0},
 	"neon_alto": {p = Vector3(205, 66, -215), r = -0.85, fpv = true, inc = -20.0},
@@ -140,6 +144,13 @@ func _ready() -> void:
 			get_viewport().disable_3d = true
 			for i in (3 if c.has("vel") else 10):
 				await get_tree().process_frame
+			if c.has("segue"): # fotografa o trem de perto, onde ele estiver
+				var q: Node3D = j.mundo.get(c.segue)._trem[1].no
+				j.camera.drone = null
+				j.hud.visible = false
+				j.camera.global_position = q.global_position + Vector3(0, 11.5 if c.segue == "neon" else 1.5, 0) + c.de
+				j.camera.look_at(q.global_position + Vector3(0, 11.0 if c.segue == "neon" else 1.5, 0))
+				j.camera.fov = 50.0
 			get_viewport().disable_3d = false
 			await get_tree().process_frame
 			if c.get("fogos", false):
@@ -153,7 +164,7 @@ func _ready() -> void:
 					await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [pasta, n])
-		if c.has("livre"):
+		if c.has("livre") or c.has("segue"):
 			j.camera.drone = j.drone
 		var v := get_viewport().get_viewport_rid()
 		print("%s  %.1f s  objetos %d  chamadas %d  triângulos %d" % [n, (Time.get_ticks_msec() - t0) / 1000.0,

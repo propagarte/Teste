@@ -8,6 +8,7 @@ var _cam := Vector3.INF
 
 ## caminhos: listas de pontos [x, z]; por = quantas pessoas em cada um.
 func monta(caminhos: Array, por := 3, semente := 11, alcance := 90.0, altura := 0.0) -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF # andam junto com a imagem, não com a física
 	var r := RandomNumberGenerator.new()
 	r.seed = semente
 	for c in caminhos:
@@ -19,26 +20,36 @@ func monta(caminhos: Array, por := 3, semente := 11, alcance := 90.0, altura := 
 			comp.append(comp[i] + pts[i].distance_to(pts[(i + 1) % pts.size()]))
 		for k in por:
 			var t: String = Pessoa.PUBLICO[r.randi() % Pessoa.PUBLICO.size()]
-			var no := MultiMeshInstance3D.new()
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = true
-			mm.use_custom_data = true
-			mm.mesh = Pessoa.pega(t).malhas[1]
-			mm.instance_count = 1
 			var c1: Color = Multidao.CAMISAS[r.randi() % Multidao.CAMISAS.size()].srgb_to_linear() * 1.6
 			var c2: Color = Multidao.CALCAS[r.randi() % Multidao.CALCAS.size()].srgb_to_linear() * 2.2
 			c2.a = 1.0
 			c1.a = Pessoa.ANDAR
-			mm.set_instance_transform(0, Transform3D.IDENTITY)
-			mm.set_instance_color(0, c2)
-			mm.set_instance_custom_data(0, c1)
-			no.multimesh = mm
+			var no := _um(Pessoa.pega(t).malhas[1], c2, c1)
 			no.visibility_range_end = alcance
 			no.visibility_range_end_margin = 4.0
+			no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(no)
+			var so := _um(Multidao._malha_sombra(t), c2, c1)
+			so.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			so.visibility_range_end = 60.0
+			no.add_child(so)
 			var alt := r.randf_range(0.94, 1.06)
-			_l.append({no = no, mm = mm, t = t, n = 1, pts = pts, comp = comp, s = r.randf() * comp[comp.size() - 1], sent = 1.0 if r.randf() < 0.5 else -1.0, lado = r.randf_range(-0.9, 0.9), alt = alt, giro = 0.0, cor = c1})
+			_l.append({no = no, mm = no.multimesh, t = t, n = 1, pts = pts, comp = comp, s = r.randf() * comp[comp.size() - 1], sent = 1.0 if r.randf() < 0.5 else -1.0, lado = r.randf_range(-0.9, 0.9), alt = alt, giro = 0.0, cor = c1})
+
+
+func _um(malha: Mesh, calca: Color, camisa: Color) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = malha
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	mm.set_instance_color(0, calca)
+	mm.set_instance_custom_data(0, camisa)
+	var no := MultiMeshInstance3D.new()
+	no.multimesh = mm
+	return no
 
 
 func atualiza(cam: Vector3, dt: float, volta: float) -> void:
@@ -57,7 +68,8 @@ func atualiza(cam: Vector3, dt: float, volta: float) -> void:
 		var alvo := atan2(d.x * a.sent, d.z * a.sent)
 		a.giro = lerp_angle(a.giro, alvo, 1.0 - exp(-dt * 3.0)) if dt > 0.0 else alvo
 		a.no.transform = Transform3D(Basis(Vector3.UP, a.giro).scaled(Vector3.ONE * a.alt), pos)
-		var n := 0 if cam.distance_squared_to(pos) < 64.0 else 1
+		var e := cam.distance_squared_to(pos)
+		var n := 0 if e < 16.0 else (1 if e < 121.0 else (2 if e < 700.0 else 4))
 		if n != a.n:
 			a.n = n
 			a.mm.mesh = Pessoa.pega(a.t).malhas[n]

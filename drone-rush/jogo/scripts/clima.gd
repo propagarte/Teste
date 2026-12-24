@@ -21,6 +21,7 @@ var _olho := 1.0
 var _modo := -1
 var _kn := -1.0
 var _ang := 9.0
+var _alcance := 100.0
 
 const NEVOA_NEON := Color(0.105, 0.045, 0.120)
 
@@ -73,10 +74,14 @@ func _ready() -> void:
 
 
 func aplica_qualidade() -> void:
-	var n := Config.nivel()
+	var n := Config.cena()
 	RenderingServer.directional_shadow_atlas_set_size(n.sombra, true)
-	sol.directional_shadow_max_distance = n.alcance
-	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if Config.d.qualidade < 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_alcance = n.alcance
+	sol.directional_shadow_max_distance = lerpf(_alcance, _alcance * 0.45, noite)
+	var quatro := Config.nivel_cena() > 2 # cada faixa a mais desenha outra vez tudo o que projeta sombra
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quatro else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sol.directional_shadow_split_1 = 0.07 if quatro else 0.15
+	sol.directional_shadow_blend_splits = quatro
 	amb.glow_enabled = n.brilho
 	amb.sky.radiance_size = Sky.RADIANCE_SIZE_128 if Config.d.qualidade < 2 else Sky.RADIANCE_SIZE_256
 
@@ -101,6 +106,7 @@ func atualiza(pos: Vector3, forca := false) -> void:
 	var b: Dictionary = Q.noite if modo == AUTO else a
 	noite = lerpf(a.noite, b.noite, k)
 	lampada = lerpf(a.lamp, b.lamp, k)
+	sol.directional_shadow_max_distance = lerpf(_alcance, _alcance * 0.45, noite) # a sombra da lua mal aparece ao longe
 	# o sol se apaga até a metade do caminho; a luz da lua assume na outra metade
 	var dia := k < 0.5
 	var f := absf(1.0 - 2.0 * k) if b != a else 1.0
@@ -127,6 +133,7 @@ func atualiza(pos: Vector3, forca := false) -> void:
 	amb.ambient_light_energy = lerpf(amb.ambient_light_energy, 1.15, c)
 	_expo = lerpf(a.exp, b.exp, k)
 	amb.tonemap_exposure = _expo * _olho
+	RenderingServer.global_shader_parameter_set("g_sol", (u.sol as Vector3).normalized())
 	RenderingServer.global_shader_parameter_set("g_noite", noite)
 	RenderingServer.global_shader_parameter_set("g_lampada", lampada)
 

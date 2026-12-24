@@ -221,11 +221,24 @@ func _monta_longe() -> void:
 		for i in p.malha.get_surface_count():
 			var nome: String = p.nomes[i]
 			if not (nome.begins_with("fachada_") or nome in ["neon_letreiros", "neon_tubo", "painel_led", "vitrine"]):
-				nome = "concreto"
+				continue # o concreto sai da malha de colisão, cinco vezes mais leve
 			if not st.has(nome):
 				st[nome] = SurfaceTool.new()
 				st[nome].begin(Mesh.PRIMITIVE_TRIANGLES)
 			st[nome].append_from(p.malha, i, t)
+		if p.forma:
+			if not st.has("concreto"):
+				st.concreto = SurfaceTool.new()
+				st.concreto.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var f: PackedVector3Array = (p.forma as ConcavePolygonShape3D).get_faces()
+			for k in range(0, f.size(), 3):
+				if minf(f[k].y, minf(f[k + 1].y, f[k + 2].y)) < -0.1 or (f[k + 1] - f[k]).cross(f[k + 2] - f[k]).length() < 1.2:
+					continue
+				var no := (t.basis * (f[k + 2] - f[k]).cross(f[k + 1] - f[k])).normalized()
+				for j in 3:
+					st.concreto.set_normal(no)
+					st.concreto.set_uv(Vector2(f[k + j].x + f[k + j].z, f[k + j].y) * 0.3)
+					st.concreto.add_vertex(t * (f[k + j] - f[k].direction_to(f[k + 1]).cross(f[k].direction_to(f[k + 2])).normalized() * -0.04))
 	var am := ArrayMesh.new()
 	for nome in st:
 		st[nome].set_material(Materiais.pega(nome))
@@ -343,6 +356,7 @@ func _transito() -> void:
 			var tipo: String = ["neon_carro", "neon_taxi", "neon_carro", "neon_furgao", "neon_carro"][(k + i) % 5]
 			var p := mundo.peca(tipo)
 			var no := Node3D.new()
+			no.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 			_vida.add_child(no)
 			for ma: Mesh in [p.malha]:
 				var m := MeshInstance3D.new()
@@ -406,16 +420,16 @@ func _anda_carros(dt: float) -> void:
 # ------------------------------------------------------------------ monotrilho
 
 func _monotrilho() -> void:
-	_linha = PackedVector3Array()
+	_linha = PackedVector3Array() # no chão: a altura da via já está nas peças do trem
 	for q in d.trem:
-		_linha.append(Vector3(q[0], 10.4, q[1]))
+		_linha.append(Vector3(q[0], 0.0, q[1]))
 	_linha_s = PackedFloat32Array([0.0])
 	for i in _linha.size():
 		_linha_s.append(_linha_s[i] + _linha[i].distance_to(_linha[(i + 1) % _linha.size()]))
 	var ro := {p = _linha, s = _linha_s, total = _linha_s[_linha_s.size() - 1]}
 	var melhor := 1e9
 	for k in int(ro.total):
-		var e := _em(ro, k).origin.distance_to(CENTRO + Vector3(62, 10.4, 0))
+		var e := _em(ro, k).origin.distance_to(CENTRO + Vector3(62, 0, 0))
 		if e < melhor:
 			melhor = e
 			_estacao = k
@@ -425,6 +439,7 @@ func _monotrilho() -> void:
 		var p := mundo.peca(nome)
 		var b := AnimatableBody3D.new()
 		b.sync_to_physics = false
+		b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 		for ma: Mesh in [p.malha, p.detalhe]:
 			if ma == null:
 				continue

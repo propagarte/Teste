@@ -49,7 +49,7 @@ func monta(d: Dictionary) -> void:
 	for p in f.torres:
 		mundo.poe("torre_som", Mundo.giro(0, Mundo.v3(p)))
 	for b in f.barracas:
-		mundo.poe("barraca", Mundo.giro(b[3], Vector3(b[0], 0, b[2])))
+		mundo.poe("barraca", Mundo.giro(b[3], Vector3(b[0], 0, b[2]))).visibility_range_end = 260.0
 	_monta_roda(Mundo.v3(f.roda))
 	_monta_luzes(t)
 	_monta_gente(d, t)
@@ -166,7 +166,10 @@ func _monta_gente(d: Dictionary, t: Transform3D) -> void:
 	var pt: Dictionary = mundo.peca("palco").dados.pontos
 	banda.monta(mundo, t, pt.artistas)
 	for e in pt.equipamento:
-		mundo.poe("inst_" + e[0], t * Transform3D(Basis(Vector3.UP, e[4]), Vector3(e[1], e[2], e[3]))).layers = 3
+		var m := mundo.poe("inst_" + e[0], t * Transform3D(Basis(Vector3.UP, e[4]), Vector3(e[1], e[2], e[3])))
+		m.layers = 3
+		m.visibility_range_end = 100.0
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _multidao(lista: Array, semente: int, sombra := false) -> Multidao:
@@ -268,7 +271,7 @@ func solta_fogos(n := 3) -> void:
 
 func aplica_qualidade() -> void:
 	for m in [_publico, _passeio]:
-		m.qualidade(Config.d.qualidade)
+		m.qualidade(Config.nivel_cena())
 
 
 func atualiza(cam: Vector3, dt: float, noite: float) -> void:
@@ -294,7 +297,7 @@ func atualiza(cam: Vector3, dt: float, noite: float) -> void:
 	RenderingServer.global_shader_parameter_set("g_clarao", Vector4(_clarao_p.x, _clarao_p.y, _clarao_p.z, _clarao))
 	_passeio.atualiza(cam)
 	_andantes.atualiza(cam, dt, BPM / 240.0)
-	_publico.visible = perto
+	_publico.visible = perto and cam.distance_to(_palco) < 260.0
 	banda.visible = perto
 	if not perto:
 		return

@@ -5,12 +5,12 @@ signal mudou
 
 const ARQ := "user://dados.json"
 const QUALIDADES := ["Leve", "Normal", "Detalhado", "Ultra"]
-## escala da imagem 3D, MSAA, tamanho e alcance da sombra, alcance e densidade da grama, viés de LOD, alcance das árvores 3D
+## escala da imagem 3D, MSAA, tamanho e alcance da sombra, alcance e densidade da grama, viés de LOD, alcance das árvores 3D e das casas com telha a telha
 const NIVEIS := [
-	{escala = 0.55, msaa = 1, sombra = 2048, alcance = 60.0, capim = 20.0, densidade = 0.45, lod = 3.0, arvores = 28.0, brilho = true},
-	{escala = 0.70, msaa = 1, sombra = 2048, alcance = 90.0, capim = 34.0, densidade = 0.75, lod = 1.8, arvores = 42.0, brilho = true},
-	{escala = 0.85, msaa = 2, sombra = 4096, alcance = 130.0, capim = 50.0, densidade = 1.0, lod = 1.2, arvores = 60.0, brilho = true},
-	{escala = 1.00, msaa = 2, sombra = 4096, alcance = 170.0, capim = 68.0, densidade = 1.0, lod = 0.9, arvores = 85.0, brilho = true},
+	{escala = 0.52, msaa = 1, sombra = 2048, alcance = 50.0, capim = 18.0, densidade = 0.45, lod = 4.0, arvores = 24.0, casas = 40.0, brilho = true},
+	{escala = 0.62, msaa = 1, sombra = 2048, alcance = 75.0, capim = 28.0, densidade = 0.70, lod = 2.6, arvores = 34.0, casas = 52.0, brilho = true},
+	{escala = 0.75, msaa = 1, sombra = 3072, alcance = 100.0, capim = 40.0, densidade = 0.85, lod = 1.8, arvores = 46.0, casas = 66.0, brilho = true},
+	{escala = 1.00, msaa = 2, sombra = 4096, alcance = 150.0, capim = 60.0, densidade = 1.0, lod = 1.0, arvores = 75.0, casas = 110.0, brilho = true},
 ]
 const CORES_DRONE := [Color(0.92, 0.27, 0.05), Color(0.05, 0.36, 0.80), Color(0.88, 0.16, 0.42), Color(0.42, 0.16, 0.78), Color(0.10, 0.55, 0.24), Color(0.95, 0.68, 0.06)]
 const MODELOS := [
@@ -28,6 +28,7 @@ const PADRAO := {
 }
 
 var d: Dictionary = PADRAO.duplicate(true)
+var aperto := 0            ## 0 a 2: quanto o jogo já simplificou sozinho a cena para manter a fluidez
 
 
 func _ready() -> void:
@@ -66,8 +67,17 @@ func apaga_tudo() -> void:
 	mudou.emit()
 
 
+## O nível escolhido; quando o aparelho não dá conta só baixando a resolução, a cena simplifica junto.
 func nivel() -> Dictionary:
 	return NIVEIS[d.qualidade]
+
+
+func nivel_cena() -> int:
+	return maxi(0, d.qualidade - aperto)
+
+
+func cena() -> Dictionary:
+	return NIVEIS[nivel_cena()]
 
 
 func cor_drone() -> Color:

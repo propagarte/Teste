@@ -23,6 +23,7 @@ var _aba := 0
 var _grupo := {}
 var _atualizar: Array[Callable] = []
 var _teste: Control
+var medidas := {}      ## região -> somas de fluidez, preenchidas durante o voo
 
 
 func _ready() -> void:
@@ -258,6 +259,7 @@ func prepara() -> void:
 	_telas.hangar = _tela_hangar()
 	_telas.pistas = _tela_pistas()
 	_telas.ajustes = _tela_ajustes()
+	_telas.relatorio = _tela_relatorio()
 	_telas.mapa = _tela_mapa()
 	_telas.pausa = _tela_pausa()
 	_telas.fim = _tela_fim()
@@ -480,7 +482,43 @@ func _aba_graficos() -> Control:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 480
 	q[2].add_child(l)
+	q[1].add_child(_bt("Relatório de fluidez", func(): abre("relatorio"), 21, 50))
 	return q[0]
+
+
+## Médias do aparelho por região desde que o jogo abriu: uma foto desta tela diz onde está o peso.
+func _tela_relatorio() -> Control:
+	var c := _tela()
+	var v := _painel(c, 1180, 600)
+	var topo := _linha(10)
+	var t := _rot("Relatório de fluidez", 44, TXT, _f_t)
+	t.size_flags_horizontal = SIZE_EXPAND_FILL
+	topo.add_child(t)
+	topo.add_child(_principal(_bt("Voltar", volta, 24, 52), TXT))
+	v.add_child(topo)
+	var g := GridContainer.new()
+	g.columns = 7
+	g.add_theme_constant_override("h_separation", 34)
+	g.add_theme_constant_override("v_separation", 12)
+	v.add_child(g)
+	var nota := _rot("", 18, FRA)
+	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nota.custom_minimum_size.x = 1080
+	v.add_child(nota)
+	c.visibility_changed.connect(func():
+		if not c.visible:
+			return
+		for x in g.get_children():
+			x.queue_free()
+		for x in ["Região", "Tempo", "Quadros/s", "Menor", "Vídeo", "Processador", "Nitidez"]:
+			g.add_child(_rot(x, 18, FRA))
+		for k in medidas:
+			var m: Dictionary = medidas[k]
+			for x in [k, "%d s" % roundi(m.t), "%d" % roundi(m.q / m.t), "%d" % roundi(m.min) if m.min < 999.0 else "-", "%.1f ms" % (m.gpu / m.t), "%.1f ms" % (m.cpu / m.t), "%d%%" % roundi(m.esc / m.t * 100.0)]:
+				g.add_child(_rot(x, 24, TXT, _f_b))
+		nota.text = "Voe um pouco por cada região e volte aqui: os números aparecem sozinhos." if medidas.is_empty() else "%s, tela de %d × %d, qualidade %s, meta de %d quadros. Uma foto desta tela ajuda a acertar o desempenho." % [
+			RenderingServer.get_video_adapter_name(), DisplayServer.window_get_size().x, DisplayServer.window_get_size().y, Config.QUALIDADES[Config.d.qualidade], Config.d.fps])
+	return c
 
 
 func _aba_som() -> Control:

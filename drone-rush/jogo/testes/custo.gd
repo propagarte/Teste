@@ -59,7 +59,29 @@ func _ready() -> void:
 	ord.sort_custom(func(a, b): return soma[a][0] > soma[b][0])
 	for ch in ord.slice(0, 18):
 		print("%8d tri %4d superfícies %5d cópias  ms  %s" % [soma[ch][0], soma[ch][1], soma[ch][2], ch])
+	soma = {}
+	for n: GeometryInstance3D in j.find_children("*", "GeometryInstance3D", true, false):
+		if not n.is_visible_in_tree() or n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or not (n is MeshInstance3D or n is MultiMeshInstance3D):
+			continue
+		var me: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh
+		var cx: AABB = n.global_transform * n.get_aabb()
+		var dist := Vector3(maxf(absf(p.x - cx.get_center().x) - cx.size.x / 2, 0), 0, maxf(absf(p.z - cx.get_center().z) - cx.size.z / 2, 0)).length()
+		if me == null or dist > Config.cena().alcance or n.visibility_range_end > 0 and dist > n.visibility_range_end or dist < n.visibility_range_begin:
+			continue
+		var tri := 0
+		for k in me.get_surface_count():
+			tri += (me.surface_get_array_index_len(k) if me.surface_get_array_index_len(k) > 0 else me.surface_get_array_len(k)) / 3 if me is ArrayMesh else 2
+		var q: int = 1 if n is MeshInstance3D else (n.multimesh.instance_count if n.multimesh.visible_instance_count < 0 else n.multimesh.visible_instance_count)
+		var ch := "%s %s" % [n.get_parent().name if n.get_parent() else "", me.resource_name if me.resource_name else me.get_class()]
+		var v: Array = soma.get(ch, [0, 0, 0])
+		soma[ch] = [v[0] + tri * q, v[1] + me.get_surface_count(), v[2] + q]
+	ord = soma.keys()
+	ord.sort_custom(func(a, b): return soma[a][0] > soma[b][0])
+	print("sombras  ms")
+	for ch in ord.slice(0, 14):
+		print("%8d tri %4d superfícies %5d cópias  ms  %s" % [soma[ch][0], soma[ch][1], soma[ch][2], ch])
 	if a.size() > 6:
+		print("0 ms fim")
 		get_tree().quit()
 		return
 	var f: Festival = j.mundo.festival
