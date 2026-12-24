@@ -28,7 +28,7 @@ def _fumaca(semente, luz=(-.80, .42, .42)):
     q = rotate(d, az, (2, 0), reshape=False, order=1); q = rotate(q, -el, (1, 0), reshape=False, order=1)  # luz passa a vir de +z
     s = np.cumsum(q[::-1], 0)[::-1] * 2 / n; tr = np.exp(-1.5 * s) + .22 * np.exp(-.25 * s)
     tr = rotate(tr, el, (1, 0), reshape=False, order=1, mode="nearest"); tr = rotate(tr, -az, (2, 0), reshape=False, order=1, mode="nearest")
-    a = 1 - np.exp(-d * 2 / n * 2.6); ac = np.ones((n, n)); c = np.zeros((n, n))
+    a = 1 - np.exp(-d * 2 / n * 1.5); ac = np.ones((n, n)); c = np.zeros((n, n))
     for k in range(n - 1, -1, -1):
         c += ac * a[k] * tr[k]; ac *= 1 - a[k]
     from PIL import Image
@@ -39,7 +39,7 @@ def _fumaca(semente, luz=(-.80, .42, .42)):
 def banco():
     global _banco
     if _banco is None:
-        arq = f"{R.DADOS}/particulas.npy"
+        arq = f"{R.DADOS}/particulas2.npy"
         if os.path.exists(arq):
             _banco = np.ascontiguousarray(np.load(arq))
         else:
@@ -66,17 +66,25 @@ class Tela:
         x0, y0, z0 = s.pro(a); x1, y1, z1 = s.pro(b)
         if z0 < .1 or z1 < .1:
             return
-        L = math.hypot(x1 - x0, y1 - y0); w = raio * s.f / min(z0, z1); n = max(1, int(L / max(w * 1.2, 1.5)))
-        for i in range(min(n, 160)):
-            k = (i + .5) / n; s.l.append((x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k, max(w, 1.3), 0, *cor, alfa * (.35 + .65 * k), 1.0, GLOW))
+        L = math.hypot(x1 - x0, y1 - y0); w = raio * s.f / min(z0, z1); n = min(max(1, int(L / max(w * .30, .8))), 420)
+        for i in range(n):
+            k = (i + .5) / n; s.l.append((x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k, max(w, 1.3), 0, *cor, alfa * .55 * (.35 + .65 * k), 1.0, GLOW))
 
     def fim(s, mole=.6):
         if s.l:
             a = np.array(sorted(s.l, key=lambda q: -q[2]), "f4"); R.Q.particulas(s.c, s.z, s.n, s.n, s.xa, s.xb, banco(), T, np.ascontiguousarray(a), len(a), mole)
+            if FRENTE is not None:  # fumaça na frente do título
+                b = a[(a[:, 9] < .5) & (a[:, 2] < FRENTE[1])]
+                if len(b):
+                    b = np.ascontiguousarray(b.copy()); b[:, 5:8] = 1e-4; m = np.repeat(1 - FRENTE[0][..., None], 3, 2); m = np.ascontiguousarray(m); R.Q.particulas(m, s.z, s.n, s.n, s.xa, s.xb, banco(), T, b, len(b), mole); FRENTE[0][:] = np.clip(1 - m[..., 0], 0, 1)
 
 
-def poe(nome, t, cor, z, cam, f, P):
-    g = globals().get("fx_" + nome)
+FRENTE = None
+
+
+def poe(nome, t, cor, z, cam, f, P, frente=None):
+    global FRENTE
+    FRENTE = frente; g = globals().get("fx_" + nome)
     if g:
         g(t, cor, z, cam, f, P)
 
@@ -112,20 +120,20 @@ def fx_moedas(t, cor, z, cam, f, P):
 
 def fx_vale(t, cor, z, cam, f, P):
     """Fumaça da locomotiva: bolhas que nascem na chaminé, sobem, crescem e ficam para trás."""
-    s = Tela(cor, z, cam, f); r = np.random.default_rng(3); dt = .045; n0 = int((t - 6.5) / dt)
-    for i in range(n0, int(t / dt) + 1):
+    s = Tela(cor, z, cam, f); dt = .04; t += .9
+    for i in range(int((t - 6.5) / dt), int(t / dt) + 1):
         q = np.random.default_rng(1000 + i); a = t - i * dt
         if a < 0:
             continue
-        puxa = .55 + .45 * max(0, math.sin(i * dt * 11)); x0 = tomadas.trem_x(i * dt) + CHAMINE[0]
-        g = a ** .72; p = Pj(x0 + q.normal(0, .06) - 1.4 * a + q.normal(0, .22) * g, CHAMINE[1] + 3.0 * (1 - math.exp(-a * 1.1)) + .55 * a + q.normal(0, .14) * g, CHAMINE[2] + q.normal(0, .20) * g + .35 * a)
-        ra = .24 + .62 * g + q.uniform(0, .12) * a; al = min(1, a * 9) * (.92 * puxa) * max(0, 1 - a / 6.5) ** 1.25
+        puxa = .60 + .40 * max(0, math.sin(i * dt * 11)); x0 = tomadas.trem_x(i * dt) + CHAMINE[0]
+        g = a ** .72; p = Pj(x0 + q.normal(0, .06) - 1.4 * a + q.normal(0, .26) * g, CHAMINE[1] + 3.0 * (1 - math.exp(-a * 1.1)) + .55 * a + q.normal(0, .18) * g, CHAMINE[2] + q.normal(0, .24) * g + .35 * a)
+        ra = .32 + .92 * g + q.uniform(0, .2) * a; al = min(1, a * 9) * (.80 * puxa) * max(0, 1 - a / 6.5) ** 1.25
         tom = .55 + .45 * min(1, a / 2.2); s.pt(p, ra, np.array([1.05, .92, .80]) * tom, al, 0.0, FUMO + int(q.integers(8)), q.uniform(-.5, .5))
-    for i in range(int((t - 1.4) / .06), int(t / .06) + 1):  # vapor dos cilindros, rente ao trilho
-        q = np.random.default_rng(9000 + i); a = t - i * .06
-        if 0 <= a and math.sin(i * .06 * 5) > .2:
+    for i in range(int((t - 1.6) / .035), int(t / .035) + 1):  # vapor dos cilindros, rente ao trilho
+        q = np.random.default_rng(9000 + i); a = t - i * .035; v = max(0, math.sin(i * .035 * 5)) ** .5
+        if a >= 0 and v > .1:
             for l in (-1, 1):
-                s.pt(Pj(tomadas.trem_x(i * .06) + CHAMINE[0] - .3 + q.normal(0, .1), 7.55 + .25 * a, 40 + l * (1.5 + 1.6 * a ** .6)), .18 + .55 * a, (1.05, .95, .85), .42 * (1 - a / 1.4) * min(1, a * 8), 0.0, FUMO + int(q.integers(8)), q.uniform(-1, 1))
+                s.pt(Pj(tomadas.trem_x(i * .035) + CHAMINE[0] - .3 + q.normal(0, .15), 7.6 + .45 * a + q.normal(0, .1), 40 + l * (1.4 + 2.0 * a ** .6)), .25 + 1.1 * a ** .7, (1.05, .95, .85), .30 * v * (1 - a / 1.6) * min(1, a * 8), 0.0, FUMO + int(q.integers(8)), q.uniform(-1, 1))
     s.fim(1.2)
 
 
@@ -133,8 +141,19 @@ CHAMINE = (-226.37, 10.7, 40.0)
 VAPOR = [(228.0, 2.2, -297.4), (243.0, 0, -303.6), (262, 0, -296.6), (281, 0, -302.5)]
 
 
+def rastro(s, t, onde, cor, dur=.26, lado=0.0, k0=1.0, raio=.018):
+    """Fita de luz atrás de uma nave: onde(t) -> posição no espaço do jogo; lado: afastamento para cada braço traseiro."""
+    for l in ((-lado, lado) if lado else (0,)):
+        ant = None
+        for i in range(15):
+            q = t - dur * i / 14; a, b = np.array(Pj(*onde(q)), float), np.array(Pj(*onde(q + .04)), float); d = b - a; r = np.array([d[1], -d[0], 0]); r /= max(np.linalg.norm(r), 1e-6); w = a + r * l
+            if ant is not None:
+                s.risco(w, ant, raio * 3, cor, .30 * k0 * (1 - i / 14) ** 2.2); s.risco(w, ant, raio, cor, .5 * k0 * (1 - i / 14) ** 3)
+            ant = w
+
+
 def fx_neon(t, cor, z, cam, f, P):
-    s = Tela(cor, z, cam, f)
+    s = Tela(cor, z, cam, f); rastro(s, t, tomadas.VOO_NEON, (1.0, .22, .06), .24, .36, 1.3)
     for j, (x, _, zz) in enumerate(VAPOR):
         for i in range(int((t - 3.2) / .16), int(t / .16) + 1):
             q = np.random.default_rng(5000 * j + i + 700); a = t - i * .16
@@ -174,18 +193,37 @@ def fx_festival(t, cor, z, cam, f, P):
 
 def fx_corrida(t, cor, z, cam, f, P):
     s = Tela(cor, z, cam, f)
-    for i, (dt, dx, dy, r) in enumerate(((.02, -.42, .02, 0), (.13, .55, -.22, 1.3), (.27, -.10, .38, 2.4))):
+    for i, (dt, dx, dy, r) in enumerate(((.0, -.55, .0, 0), (.09, .60, -.25, 1.3), (.20, -.15, .42, 2.4))):
         c = ((.10, .45, 1.0), (1.0, .55, .08), (1.0, .14, .10))[i]; ant = None
-        for k in range(13):
-            q = t + dt - .025 * k + .03 * math.sin(t * 1.3 + r); p = tomadas.ROTA(q); e = .55 if 1.0 < t < 2.7 else 1.0; w = Pj(p[0] + dx * e, p[1] + dy, p[2])
+        for k in range(11):
+            q = t + dt - .012 * k + .03 * math.sin(t * 1.3 + r); p = tomadas.ROTA(q); e = .55 if 1.0 < t < 2.7 else 1.0; w = Pj(p[0] + dx * e, p[1] + dy, p[2])
             if ant is not None:
-                s.risco(w, ant, .022, c, .8 * (1 - k / 13) ** 1.6)
+                s.risco(w, ant, .07, c, .30 * (1 - k / 11) ** 2.2); s.risco(w, ant, .02, c, .5 * (1 - k / 11) ** 3)
             ant = w
     s.fim(.3)
 
 
+def parede(s, t, raio=46.0, alto=34.0):
+    """O anel da batalha: malha de hexágonos de luz que acende em ondas."""
+    la = 2.6; dy = la * 1.5; dx = la * math.sqrt(3); nx = int(2 * math.pi * raio / dx); c = np.array(Pj(290, 0, -300), float); az = lambda u: np.array([math.cos(u / raio), math.sin(u / raio), 0.0]) * raio
+    for j in range(int(alto / dy) + 1):
+        for i in range(nx):
+            u = (i + .5 * (j % 2)) * dx * (2 * math.pi * raio / (nx * dx)); y = j * dy; o = c + az(u)
+            if s.pro(o + np.array([0, 0, y]))[2] < 1:
+                continue
+            on = .5 + .5 * math.sin(y * .35 - t * 3.0 + .8 * math.sin(u * .12)); k = max(0, 1 - y / alto) * (.12 + .55 * on ** 3)
+            if k > .02:
+                q = [c + az(u + la * math.sin(g)) + np.array([0, 0, y + la * math.cos(g)]) for g in (0, math.pi / 3, 2 * math.pi / 3, math.pi)]
+                for a, b in zip(q, q[1:]):
+                    s.risco(a, b, .05, (.18, .62, 1.0), k)
+
+
 def fx_batalha(t, cor, z, cam, f, P):
-    s = Tela(cor, z, cam, f); chuva(s, t, cam, 380, .08)
+    s = Tela(cor, z, cam, f); parede(s, t, 48 - 1.6 * t)
+    for i, c in enumerate(((1.0, .35, .06), (.15, .5, 1.0), (1.0, .12, .10), (.6, .2, 1.0), (1.0, .7, .1), (.15, .9, .5), (1.0, .3, .7))):
+        if not any(j == i and t > h for h, j in tomadas.EXPLODE):
+            rastro(s, t, tomadas.LUTA[i], c, .42 if i else .17, .62 if i == 0 else 0, 1.2, .05 if i else .035)
+    chuva(s, t, cam, 380, .08)
     for h, a, b, c in tomadas.TIROS:
         d = t - h
         if 0 <= d < .7:

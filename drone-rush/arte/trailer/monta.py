@@ -2,7 +2,7 @@
   python monta.py TOMADA                    vídeo-base horizontal e vertical + profundidade
   python monta.py TOMADA quadro N SAIDA.png  um quadro só
 """
-import glob, json, math, os, subprocess, sys, time
+import bisect, json, math, os, subprocess, sys, time
 from types import SimpleNamespace as NS
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -26,10 +26,10 @@ class Falso:
 
 def falsos(nome):
     from mathutils import Matrix
-    T = dict(tomadas.T[nome]); T["drone"], T["pai"], T["d"], T["povo"], T["fio"] = Falso(1), Falso(2), Falso(1), Falso(), Falso()
-    T["ds"] = [Falso(i + 1) for i in range(8)]; T["moedas"] = [(Falso(10 + i), .62 + i * .40) for i in range(9)]; T["publico"] = [(Falso(g), Matrix.Identity(4)) for g in range(100, 160)]
+    T = dict(tomadas.T[nome]); T["drone"], T["pai"], T["d"], T["d2"], T["povo"], T["fio"] = Falso(1), Falso(2), Falso(1), Falso(1), Falso(), Falso()
+    T["ds"] = [Falso(i + 1) for i in range(dict(corrida=3, batalha=7).get(nome, 5))]; T["moedas"] = [(Falso(10 + i), .62 + i * .40) for i in range(9)]; T["publico"] = [(Falso(g), Matrix.Identity(4)) for g in range(100, 160)]
     T["rodas"], T["bielas"] = [(Falso(i), Matrix.Identity(4)) for i in (3, 4, 5)], [(Falso(6), Matrix.Identity(4))]
-    T["luz"] = [[Falso()] * 3 for _ in range(5)]; T["spots"] = [Falso() for _ in range(12)]; T["clarao"] = [Falso() for _ in range(3)]
+    T["luz"] = [[Falso()] * 4 for _ in range(5)]; T["spots"] = [Falso() for _ in range(12)]; T["clarao"] = [Falso() for _ in range(3)]
     return T
 
 
@@ -55,7 +55,7 @@ def estado(nome, T):
 
 class Tomada:
     def __init__(s, nome):
-        s.nome, s.P, s.T = nome, POS[nome], falsos(nome); s.est = estado(nome, s.T); s.passo = s.T.get("passo", 6); s.ks = {}
+        s.nome, s.P, s.T = nome, POS[nome], falsos(nome); s.est = estado(nome, s.T); s.qs = tomada.chaves(s.T); s.ks = {}
 
     def chave(s, i):
         if i not in s.ks:
@@ -65,34 +65,40 @@ class Tomada:
         return s.ks[i]
 
     def quadro(s, n, sub=6):
-        t = n / F; i = min(n // s.passo, int(math.ceil(s.T["dur"] / s.passo)) - 1); a, b = s.chave(i), s.chave(i + 1)
+        t = n / F; i = min(bisect.bisect_right(s.qs, n), len(s.qs) - 1) - 1; a, b = s.chave(i), s.chave(i + 1)
         for c in s.T.get("corte", []):  # corte seco dentro da tomada: não mistura os dois lados
             if a.t < c / F <= b.t + 1e-6 and not (n >= c and a.t >= c / F):
                 if n < c:
                     b = None if a.t < c / F else b
                 else:
                     a, b = s.chave(i + 1), None
-        cor, z, f = R.quadro(a, b, t, s.est, sub=sub, obt=s.P.get("obturador", .5))
-        cam, lente, _ = s.est(t); extras.poe(s.nome, t, cor, z, cam, lente / 36 * R.LADO, s.P)
-        return R.acaba(cor, z, s.P, n), z, f
+        est = s.est
+        for c in s.T.get("corte", []):
+            est = (lambda e, lim, dep: lambda q: e(max(q, lim) if dep else min(q, lim - 1e-3)))(est, c / F, n >= c)
+        fr = np.zeros((R.LADO, R.LADO), "f4"); D = s.P.get("titulo", 6.0); D = D(t) if callable(D) else D
+        cor, z, f = R.quadro(a, b, t, est, sub=sub, obt=s.P.get("obturador", .5), fundo=(fr, D)); fr /= sub
+        cam, lente, _ = est(t); extras.poe(s.nome, t, cor, z, cam, lente / 36 * R.LADO, s.P, (fr, D))
+        return R.acaba(cor, z, s.P, n), np.clip(fr, 0, 1), f
 
 
 def main():
     nome = sys.argv[1]; T = Tomada(nome)
     if len(sys.argv) > 2 and sys.argv[2] == "quadro":
         from PIL import Image
-        t0 = time.time(); o, z, f = T.quadro(int(sys.argv[3])); Image.fromarray((o >> 8).astype("u1")).save(sys.argv[4]); print("%.1f s, buracos %d" % (time.time() - t0, f)); return
-    sai = f"{R.DADOS}/base"; os.makedirs(sai, exist_ok=True); L = R.LADO; h = L * 1080 // 1920
-    def cano(w, a, f):
-        return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", f"{w}x{a}", "-r", str(F), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "9", "-pix_fmt", "yuv444p10le", f + ".tmp.mkv"], stdin=subprocess.PIPE)
-    fh, fv = f"{sai}/{nome}_h", f"{sai}/{nome}_v"; ph, pv = cano(L, h, fh), cano(h, L, fv); zs = []; t0 = time.time()
+        t0 = time.time(); o, fr, f = T.quadro(int(sys.argv[3])); Image.fromarray((o >> 8).astype("u1")).save(sys.argv[4]); Image.fromarray((fr * 255).astype("u1")).save(sys.argv[4][:-4] + "_m.png"); print("%.1f s, buracos %d" % (time.time() - t0, f)); return
+    sai = f"{R.DADOS}/base" + ("_previa" if tomada.PREVIA else ""); os.makedirs(sai, exist_ok=True); L = R.LADO; h = L * 1080 // 1920; canos = {}
+    for k, w, a, cinza in (("h", L, h, 0), ("v", h, L, 0), ("hm", L, h, 1), ("vm", h, L, 1)):
+        canos[k] = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray" if cinza else "rgb48le", "-s", f"{w}x{a}", "-r", str(F), "-i", "-", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "12" if cinza else "8", "-pix_fmt", "yuv420p" if cinza else "yuv444p10le", f"{sai}/{nome}_{k}.tmp.mkv"], stdin=subprocess.PIPE)
+    t0 = time.time()
     for n in range(T.T["dur"]):
-        o, z, f = T.quadro(n); a, b = R.recorta(o); ph.stdin.write(np.ascontiguousarray(a).tobytes()); pv.stdin.write(np.ascontiguousarray(b).tobytes()); zs.append((np.clip(1 / z[1::4, 1::4], 0, 1) * 65535).astype("u2"))
+        o, fr, f = T.quadro(n); m = (fr * 255).astype("u1")
+        for k, x in zip(("h", "v", "hm", "vm"), R.recorta(o) + R.recorta(m)):
+            canos[k].stdin.write(np.ascontiguousarray(x).tobytes())
         if n % 24 == 0:
             print(f"{nome} {n} {(time.time() - t0) / (n + 1):.2f} s/quadro", flush=True)
-    for p, f in ((ph, fh), (pv, fv)):
-        p.stdin.close(); assert p.wait() == 0; os.replace(f + ".tmp.mkv", f + ".mkv")
-    np.savez_compressed(f"{sai}/{nome}_z.npz", z=np.stack(zs)); print(nome, "pronta", T.T["dur"], "quadros", "%.0f s" % (time.time() - t0), flush=True)
+    for k, p in canos.items():
+        p.stdin.close(); assert p.wait() == 0; os.replace(f"{sai}/{nome}_{k}.tmp.mkv", f"{sai}/{nome}_{k}.mkv")
+    print(nome, "pronta", T.T["dur"], "quadros", "%.0f s" % (time.time() - t0), flush=True)
 
 
 if __name__ == "__main__":

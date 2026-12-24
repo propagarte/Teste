@@ -1,4 +1,5 @@
 """As tomadas do trailer: cenário, câmera e movimento de cada uma. Tempo em segundos dentro da tomada."""
+import os
 import math
 import numpy as np
 import bpy
@@ -70,7 +71,7 @@ def monta_porto(T):
     col, _ = C.mundo(cam, 260, 420, arvores_hd=60)
     C.longe(col, cam, 60, 900, 1)
     K.ceu_do_dia("kloofendal_48d_partly_cloudy", 205, 1.0, 1.15); K.sol(205, 34, 6.2, (1.0, .90, .78), .55)
-    T["drone"] = C.Drone("raio", col, 1, 1.0)
+    T["drone"] = C.Drone("raio", col, 1, 1.7)
 
 
 def cam_porto(t, T):
@@ -80,7 +81,7 @@ def cam_porto(t, T):
 
 
 def anima_porto(t, T):
-    d = curva([(0, 264.6, 2.7, 433), (1.5, 276.5, 5.2, 412.8), (3, 292.7, 12.3, 387), (4.5, 308.4, 20.8, 361), (6, 324, 26.4, 340)])
+    d = curva([(0, 263.4, 2.45, 435.1), (1.5, 275.4, 5.0, 415), (3, 291.4, 12.25, 389.1), (4.5, 307.2, 20.95, 363.1), (6, 323, 26.8, 342)])
     p, q = d(t), d(t + .1)
     T["drone"].pos(C.atitude(P(*p), -28, -14, 10 * math.sin(t * 1.6 + 1)), t, 5200)
 
@@ -134,16 +135,22 @@ def anda_rodas(t, T):
 
 
 def cam_vale(t, T):
+    t += .9
     c = curva([(0, -276, 7.4, 55), (2, -291, 8.6, 54), (4, -309, 10.6, 53.5), (6, -329, 13, 56)])
-    a = curva([(0, -273, 9.3, 40), (2, -291.5, 9.4, 40), (4, -310, 9.0, 40), (6, -328, 8.6, 40)])
+    a = curva([(0, -271.2, 9.3, 40), (2, -289.4, 9.4, 40), (4, -307.8, 9.0, 40), (6, -325.8, 8.6, 40)])
     return dict(de=P(*c(t)) + treme(t), para=P(*a(t)), lente=28, rola=2 * math.sin(t))
 
 
+def na_tela(c, nx, ny, dist):
+    """Ponto do mundo que aparece na posição (nx, ny) do quadro (-1 a 1), à distância dada."""
+    de, para = Vector(c["de"]), Vector(c["para"]); f = (para - de).normalized(); r = f.cross(Vector((0, 0, 1))).normalized(); u = r.cross(f); k = 18 / c["lente"]
+    return de + dist * (f + r * nx * k + u * ny * k)
+
+
 def anima_vale(t, T):
-    T["pai"].matrix_world = Matrix.Translation((trem_x(t), 0, 0)); anda_rodas(t, T)
-    d = curva([(0, -276.8, 8.9, 50.6), (2, -293.3, 9.9, 49.6), (4, -311.5, 11.3, 49), (6, -331, 13.0, 51)])
-    p = d(t)
-    T["drone"].pos(C.atitude(P(*p), 90 + 12 * math.sin(t * .7), -12, 9 * math.sin(t * 1.4)), t, 5200)
+    T["pai"].matrix_world = Matrix.Translation((trem_x(t + .9), 0, 0)); anda_rodas(t + .9, T)
+    p = na_tela(cam_vale(t, T), -.27 + .045 * t + .03 * math.sin(t * 1.3), .10 + .05 * math.sin(t * .9), 3.6 + .5 * math.sin(t * .8))
+    T["drone"].pos(C.atitude(p, 90 + 12 * math.sin(t * .7), -12, 9 * math.sin(t * 1.4)), t, 5200)
 
 
 T["vale"] = dict(dur=132, passo=5, monta=monta_vale, cam=cam_vale, anima=anima_vale)
@@ -157,7 +164,7 @@ def monta_neon(T):
     cam = [P(x, 0, -300) for x in range(200, 330, 15)]
     col, q = C.mundo(cam, T.get("raio", 95), 60)
     K.ceu_do_dia("qwantani_dusk_2", 170, .055, 1.0, 30)
-    T["drone"] = C.Drone("flecha", col, 1, 1.0)
+    T["drone"] = C.Drone("corpo", col, 1, 2.3)
 
 
 def cam_neon(t, T):
@@ -166,9 +173,11 @@ def cam_neon(t, T):
     return dict(de=P(*c(t)) + treme(t), para=P(*a(t)), lente=24, rola=4 * math.sin(t * .9))
 
 
+VOO_NEON = curva([(0, 211.4, 1.35, -297.7), (2, 229.6, 1.85, -298.2), (4, 249.6, 3.0, -299.6), (6, 271.8, 5.9, -300.4)])
+
+
 def anima_neon(t, T):
-    d = curva([(0, 211.4, 1.35, -297.7), (2, 229.6, 1.85, -298.2), (4, 249.6, 3.0, -299.6), (6, 271.8, 5.9, -300.4)])
-    T["drone"].pos(C.atitude(P(*d(t)), -90, -14, 10 * math.sin(t * 1.3)), t)
+    d = VOO_NEON; T["drone"].pos(C.atitude(P(*d(t)), -90, -14, 10 * math.sin(t * 1.3)), t)
 
 
 T["neon"] = dict(dur=144, passo=6, monta=monta_neon, cam=cam_neon, anima=anima_neon, noite=True, arvore_luz=True, amostras=24)
@@ -200,25 +209,28 @@ def sala_preta():
 
 
 def monta_estudio(T):
-    """Desfile dos cinco modelos: cada um acende quando a câmera chega."""
+    """Desfile dos cinco modelos: cada um acende quando a câmera chega, com a parede na cor da pintura."""
     C.abre(); col = C.colecao("estudio"); sala_preta(); piso_escuro(col, .16)
+    s = K.No("parede_estudio"); m = s.fim(s.pbr(cor=(.10, .10, .11), rug=.6, normal=s.relevo(s.ruido(s.pos(), 3.0, 8), .02, .3)))
+    me = bpy.data.meshes.new("parede"); me.from_pydata([(-2.6, -12, -.1), (-2.6, 16, -.1), (-2.6, 16, 6), (-2.6, -12, 6)], [], [(0, 1, 2, 3)]); me.materials.append(m); col.objects.link(bpy.data.objects.new("parede", me))
     T["ds"] = [C.Drone(q, col, i + 1, 1.0) for i, q in enumerate(ORDEM)]; T["luz"] = []
-    for i in range(5):
-        y = i * 1.15
-        T["luz"].append([placa(col, "topo", (-.25, y, 1.25), (0, y, .32), .9, 1.0, (1, .96, .90), 0), placa(col, "tras", (-1.3, y + .75, .55), (0, y, .32), .22, .9, (.30, .55, 1.0), 0), placa(col, "frente", (1.0, y - 1.0, .8), (0, y, .32), .5, .5, (1.0, .66, .38), 0)])
+    for i, q in enumerate(ORDEM):
+        y = i * 1.15; l = [placa(col, "topo", (-.15, y + .05, 1.15), (0, y, .32), 1.0, 1.05, (1, .97, .92), 0), placa(col, "tras", (-1.15, y + .85, .62), (0, y, .34), .16, .9, (.55, .75, 1.0), 0), placa(col, "frente", (1.15, y - .95, 1.0), (0, y, .30), .7, .5, (1.0, .84, .66), 0)]
+        lz = bpy.data.lights.new("lavada", "SPOT"); lz.spot_size, lz.spot_blend, lz.shadow_soft_size, lz.color, lz.energy = 1.5, 1.0, .1, [x ** 1.6 for x in C.Drone.TINTA[q]], 0
+        o = bpy.data.objects.new("lavada", lz); l[1].visible_glossy = False; o.location = (-1.9, y, .03); o.rotation_euler = (Vector((-1.9, y, .03)) - Vector((-2.6, y, .85))).to_track_quat("Z", "Y").to_euler(); col.objects.link(o); T["luz"].append(l + [o])
 
 
 def anima_estudio(t, T):
     for i, d in enumerate(T["ds"]):
         d.pos(C.atitude((0, i * 1.15, .34 + .018 * math.sin(t * 2.2 + i * 1.4)), 128 + 14 * math.sin(t * .5 + i * .3), 2 * math.sin(t * 1.7 + i), 3 * math.sin(t * 1.3 + i)), t)
         k = min(max((t - (i * 1.02 - .25)) / .35, 0), 1); k = k * k * (3 - 2 * k)
-        for o, e in zip(T["luz"][i], (34, 13, 20)):
+        for o, e in zip(T["luz"][i], (24, 20, 22, 150)):
             o.data.energy = e * k
 
 
 def cam_estudio(t, T):
     y = curva([(0, -.55, 0), (1, .42, 0), (2, 1.55, 0), (3, 2.7, 0), (4, 3.85, 0), (5.5, 5.0, 0)])(t)[0]
-    return dict(de=Vector((.90, y - .12, .50)) + treme(t, .004), para=(0, y + .16, .33), lente=33)
+    return dict(de=Vector((.86, y - .10, .47)) + treme(t, .004), para=(0, y + .16, .33), lente=33)
 
 
 T["estudio"] = dict(dur=132, passo=4, monta=monta_estudio, cam=cam_estudio, anima=anima_estudio, noite=True, amostras=32)
@@ -227,16 +239,19 @@ T["estudio"] = dict(dur=132, passo=4, monta=monta_estudio, cam=cam_estudio, anim
 def monta_abertura(T):
     """Detalhes do drone no escuro, com uma luz que atravessa a carcaça."""
     C.abre(); col = C.colecao("estudio"); sala_preta(); piso_escuro(col, .2)
-    T["d"] = C.Drone("corpo", col, 1, 1.0, giro=False); T["d"].pos(C.atitude((0, 0, .30), 0))
+    T["d"] = C.Drone("corpo", col, 1, 1.0, giro=False); T["d"].pos(C.atitude((0, 0, .30), 0)); T["d2"] = C.Drone("corpo", col, 1, 1.0); T["d2"].pos(C.atitude((0, 0, .30), 0))
     T["fio"] = placa(col, "fio", (0, -1, .9), (0, 0, .3), .06, 1.4, (.80, .90, 1.0), 9); placa(col, "teto", (-.2, .1, 1.3), (0, 0, .3), .5, 1.1, (.75, .85, 1.0), 6); placa(col, "tras", (0, 1.6, .75), (0, 0, .3), 1.6, .12, (1.0, .45, .16), 13); placa(col, "azul", (-1.5, .2, .5), (0, 0, .3), .12, 1.0, (.25, .5, 1.0), 7)
 
 
 def anima_abertura(t, T):
+    for d, on in ((T["d"], t < 1.75 - 1e-6), (T["d2"], t >= 1.75 - 1e-6)):  # no segundo corte as hélices já giram
+        for o in ([d.o] + list(d.o.children_recursive) if hasattr(d, "o") else []):
+            o.hide_render = not on
     y = -1.25 + .72 * t; T["fio"].location = (.15, y, .95); T["fio"].rotation_euler = (Vector((.15, y, .95)) - Vector((0, y * .3, .3))).to_track_quat("Z", "Y").to_euler(); T["fio"].data.energy = 16 * min(1, t / .5)
 
 
 def cam_abertura(t, T):
-    if t < 1.75:  # corte interno: braço e motor, depois o olho da câmera
+    if t < 1.75 - 1e-6:  # corte interno: braço e motor, depois o olho da câmera
         k = t / 1.75; return dict(de=(.46 - .10 * k, -.40 + .05 * k, .395 + .02 * k), para=(.17 - .06 * k, -.02 + .10 * k, .325), lente=42)
     k = (t - 1.75) / 1.75; return dict(de=(-.16 + .12 * k, .62 - .06 * k, .285 + .02 * k), para=(.0, .10, .285), lente=44)
 
@@ -312,7 +327,7 @@ def monta_ponte(T):
     col, _ = C.mundo(cam, 90, 260, arvores_hd=60); C.longe(col, cam, 90, 700, 2)
     s = C.Solo(); C.grama(s, col, [P(x, 0, z) for x in range(-50, 25, 12) for z in (-136, -168)], 14, 9)
     K.ceu_do_dia("table_mountain_2", 184, 1.0, .9); K.sol(184, 9, 7.0, (1.0, .62, .32), .6)
-    T["drone"] = C.Drone("cometa", col, 1, 1.0)
+    T["drone"] = C.Drone("cometa", col, 1, 1.5)
 
 
 def cam_ponte(t, T):
@@ -322,7 +337,7 @@ def cam_ponte(t, T):
 
 
 def anima_ponte(t, T):
-    d = curva([(0, 17.4, -.30, -151.3), (1, 7.2, -.42, -152.0), (2, -4.1, -.2, -152.1), (3, -16.5, .7, -152.5), (3.6, -24, 1.9, -152.8)])
+    d = curva([(0, 18.6, -.22, -151.2), (1, 8.5, -.36, -151.9), (2, -2.7, -.22, -152.1), (3, -15.0, .62, -152.5), (3.6, -22.4, 1.7, -152.7)])
     T["drone"].pos(C.atitude(P(*d(t)), 90, -8, 24 * math.sin(t * 1.9 + .6)), t)
 
 
@@ -344,7 +359,7 @@ def cam_porto2(t, T):
 
 
 def anima_porto2(t, T):
-    d = curva([(0, 271.2, 2.35, 260.4), (1, 288.4, 2.55, 260.5), (2, 306.6, 2.55, 260.35), (3, 326, 2.9, 260.4)])
+    d = curva([(0, 270.3, 2.35, 260.35), (1, 287.4, 2.52, 260.5), (2, 305.5, 2.58, 260.3), (3, 324.6, 2.85, 260.45)])
     T["drone"].pos(C.atitude(P(*d(t)), -90, -20, 18 * math.sin(t * 2.6)), t)
 
 
@@ -360,22 +375,22 @@ def monta_corrida(T):
     T["perto"] = [(360, 0, 270), (363, 0, 300), (360, 0, 330), (350, 0, 370), (300, 0, 330)]
     C.abre(); K.Aguas.vento, K.Aguas.forca = 5.5, 1.0
     cam = [P(*p) for p in T["perto"]]; col, _ = C.mundo(cam, 200, 380, arvores_hd=40); C.longe(col, cam, 60, 900, 1)
-    K.ceu_do_dia("rocky_ridge", 222, 1.0, .75); K.sol(222, 11, 6.0, (1.0, .60, .32), .6)
+    K.ceu_do_dia("rocky_ridge", 38, 1.0, .85); K.sol(38, 15, 6.6, (1.0, .66, .38), .6)
     for i, (p, d) in enumerate(ARCOS):
-        C.arco_luz(col, P(*p), 1.9 if i not in (1, 2) else 1.6, P(*d), [(.05, .55, 1.0), (1.0, .32, .04)][i % 2], 14)
-    T["ds"] = [C.Drone(q, col, i + 1) for i, q in enumerate(("raio", "flecha", "cometa"))]
+        C.arco_luz(col, P(*p), 2.5 if i not in (1, 2) else 1.8, P(*d), [(.05, .55, 1.0), (1.0, .32, .04)][i % 2], 14)
+    T["ds"] = [C.Drone(q, col, i + 1, 1.6) for i, q in enumerate(("raio", "flecha", "cometa"))]
 
 
 ROTA = curva([(-.6, 352.6, 8.6, 262), (0, 355.4, 8.2, 273), (.55, 357.6, 8.2, 283.5), (1.35, 363.4, 8.7, 300), (2.4, 363.6, 8.8, 327), (3.3, 357.5, 9.1, 350.5), (4.2, 345.2, 10.5, 372), (5, 332, 12, 390)])
 
 
 def cam_corrida(t, T):
-    p, q = ROTA(t - .16), ROTA(t + .36)
+    p, q = ROTA(t - .14), ROTA(t + .36)
     return dict(de=P(p[0], p[1] + .42, p[2]) + treme(t, .02), para=P(q[0], q[1] + .1, q[2]), lente=21, rola=4 * math.sin(t * 1.5))
 
 
 def anima_corrida(t, T):
-    for i, (dt, dx, dy, r) in enumerate(((.02, -.42, .02, 0), (.13, .55, -.22, 1.3), (.27, -.10, .38, 2.4))):
+    for i, (dt, dx, dy, r) in enumerate(((.0, -.55, .0, 0), (.09, .60, -.25, 1.3), (.20, -.15, .42, 2.4))):
         s = t + dt + .03 * math.sin(t * 1.3 + r); p, q = ROTA(s), ROTA(s + .05); v = Vector((q[0] - p[0], -(q[2] - p[2])))
         ang = math.degrees(math.atan2(-v.x, v.y)); k = .55 if 1.0 < t < 2.7 else 1.0
         T["ds"][i].pos(C.atitude(P(p[0] + dx * k, p[1] + dy, p[2]), ang, -22, 20 * math.sin(t * 2.1 + r)), t)
@@ -401,11 +416,11 @@ def monta_moedas(T):
     me = C.glb("moeda", C.ouro()); T["moedas"] = []
     for i in range(9):
         o = bpy.data.objects.new("moeda", me); o.pass_index = 10 + i; col.objects.link(o); T["moedas"].append((o, .62 + i * .40))
-    T["drone"] = C.Drone("vortice", col, 1, 1.0)
+    T["drone"] = C.Drone("vortice", col, 1, 1.7)
 
 
 def moeda_m(i, t):
-    p = FILA(.62 + i * .40); return Matrix.Translation(P(p[0], p[1] + .06 * math.sin(t * 2 + i), p[2])) @ Matrix.Rotation(t * 2.6 + i * .7, 4, "Z") @ Matrix.Scale(1.25, 4)
+    p = FILA(.62 + i * .40); return Matrix.Translation(P(p[0], p[1] + .06 * math.sin(t * 2 + i), p[2])) @ Matrix.Rotation(t * 2.6 + i * .7, 4, "Z") @ Matrix.Scale(1.05, 4)
 
 
 def anima_moedas(t, T):
@@ -430,7 +445,7 @@ def monta_batalha(T):
     cam = [P(290, 0, z) for z in range(-345, -250, 18)] + [P(x, 0, -300) for x in (265, 315)]
     C.mundo(cam, 85, 60); col = C.colecao("naves")
     K.ceu_do_dia("qwantani_dusk_2", 90, .07, 1.0, 30)
-    T["ds"] = [C.Drone(q, col, i + 1) for i, q in enumerate(("flecha", "raio", "cometa", "vortice", "corpo", "raio", "cometa"))]
+    T["ds"] = [C.Drone(q, col, i + 1, 4.0) for i, q in enumerate(("corpo", "raio", "cometa", "vortice", "flecha", "raio", "cometa"))]
     T["clarao"] = []
     for i in range(3):
         l = bpy.data.lights.new("clarao", "POINT"); l.shadow_soft_size = .3; o = bpy.data.objects.new("clarao", l); col.objects.link(o); T["clarao"].append(o)
@@ -471,9 +486,9 @@ def anima_batalha(t, T):
 
 
 def cam_batalha(t, T):
-    c = curva([(0, 290.5, 8.6, -255), (1.5, 290.0, 10.2, -271), (3, 291.6, 12.6, -287.5), (4.5, 289.2, 15.4, -304)])
-    a = curva([(0, 290, 9.4, -270), (1.5, 290, 10, -288), (3, 290, 11.6, -304), (4.5, 289.5, 13, -321)])
-    return dict(de=P(*c(t)) + treme(t, .03), para=P(*a(t)), lente=23, rola=7 * math.sin(t * 1.25))
+    p, q = LUTA[0](t - .06), LUTA[0](t + .9); r = LUTA[0](t + .35)
+    c = P(p[0] + .7 * math.sin(t * .9), p[1] + 1.35, p[2] + 5.0); a = P((q[0] + r[0]) / 2, (q[1] + r[1]) / 2 + .7, q[2])
+    return dict(de=c + treme(t, .03), para=a, lente=24, rola=7 * math.sin(t * 1.25))
 
 
 T["batalha"] = dict(dur=108, passo=4, monta=monta_batalha, cam=cam_batalha, anima=anima_batalha, noite=True, arvore_luz=True, amostras=20)
@@ -486,7 +501,7 @@ def monta_final(T):
     cam = [P(*p) for p in ((264, 0, 404), (300, 0, 410), (330, 0, 420))]
     col, _ = C.mundo(cam, 150, 500, arvores_hd=30); C.longe(col, cam, 60, 1100, 1)
     K.ceu_do_dia("kloppenheim_06", 176, 1.0, .80, 9.0); K.sol(176, 6.8, 5.5, (1.0, .52, .24), .7)
-    T["ds"] = [C.Drone(q, col, i + 1) for i, q in enumerate(ORDEM)]
+    T["ds"] = [C.Drone(q, col, i + 1, 1.9) for i, q in enumerate(ORDEM)]
 
 
 def cam_final(t, T):
@@ -495,20 +510,24 @@ def cam_final(t, T):
     return dict(de=P(*c(t)) + treme(t, .015), para=P(*a(t)), lente=27, rola=1.5 * math.sin(t * .6))
 
 
-FORMA = [(0, 0, 0), (1.7, .5, 1.6), (-1.7, .6, 1.7), (3.2, 1.1, 3.4), (-3.2, 1.2, 3.3)]
-
-
 def anima_final(t, T):
-    c = curva([(-1, 350, 2.2, 419.2), (0, 334.6, 2.55, 418.8), (1.5, 324.5, 4.2, 418.0), (3, 311, 7.0, 417), (5, 286, 12.5, 415), (8.5, 232, 24, 411)])
+    """Os cinco modelos passam pela câmera, formam um arco no contraluz e viram de frente."""
+    c = cam_final(t, T); vaga = (0, -1, 1, -2, 2)
     for i, d in enumerate(T["ds"]):
-        x, y, z = FORMA[i]; s = t - .10 * z; p, q = c(s), c(s + .1)
-        d.pos(C.atitude(P(p[0] + z, p[1] + y + .10 * math.sin(t * 1.8 + i), p[2] + x), 90 - 3 * i, -15, 8 * math.sin(t * 1.2 + i * 1.3)), t)
+        v = vaga[i]; k = min(max((t - .05 - .22 * i) / 2.3, 0), 1); k = 1 - (1 - k) ** 3; g = min(max((t - 2.35 - .12 * i) / 1.5, 0), 1); g = g * g * g * (g * (6 * g - 15) + 10); la = 1 if v > 0 else -1 if v < 0 else .4
+        nx = (la * 1.9) * (1 - k) + (.235 * v) * k; ny = (.55 - .25 * abs(v)) * (1 - k) + (-.265 - .035 * abs(v)) * k; ds = 1.6 * (1 - k) + (8.2 + .5 * abs(v)) * k
+        p = na_tela(c, nx, ny + .010 * math.sin(t * 1.9 + i * 1.7), ds)
+        d.pos(C.atitude(p, 90 + 6 * la * (1 - k) - 180 * g * (1 if v <= 0 else -1) - 14 * v * g, -16 * (1 - k) - 2 * g, -26 * la * k * (1 - k) * 2 + 3 * math.sin(t * 1.4 + i)), t)
 
 
-T["final"] = dict(dur=204, passo=6, monta=monta_final, cam=cam_final, anima=anima_final)
+T["final"] = dict(dur=204, passos=[(96, 4), (204, 9)], monta=monta_final, cam=cam_final, anima=anima_final)
 
-ROTEIRO = ["abertura", "vila", "ponte", "porto", "porto2", "vale", "festival", "neon", "corrida", "moedas", "batalha", "estudio", "final"]
-DUR = dict(abertura=84, vila=108, ponte=72, porto=120, porto2=60, vale=120, festival=120, neon=132, corrida=96, moedas=84, batalha=108, estudio=132, final=204)
-for k, v in DUR.items():
-    T[k]["dur"] = v
-assert sum(DUR[k] for k in ROTEIRO) == 1440
+# luz de cinema das naves: potência (W) para uma nave de tamanho 1, da principal e dos contornos
+for k, h in dict(vila=dict(key=14, rim=10), ponte=dict(key=16, rim=10), porto=dict(key=8, rim=10), porto2=dict(key=8, rim=8), vale=dict(key=9, rim=12), festival=dict(key=9, rim=22, c1=(1, .25, .6), c2=(.2, .6, 1)),
+                 neon=dict(key=26, rim=55, c1=(1, .20, .75), c2=(.15, .75, 1)), corrida=dict(key=10, rim=14, c1=(.3, .6, 1), c2=(1, .5, .2)), moedas=dict(key=8, rim=10), batalha=dict(key=24, rim=50, c1=(1, .25, .55), c2=(.15, .7, 1), n=4), final=dict(key=9, rim=8, n=5)).items():
+    T[k]["holo"] = h
+
+# roteiro.json: ordem e duração em quadros. Tudo múltiplo de 12 quadros (meio segundo): os cortes caem na batida de uma música de 120 BPM
+import json
+for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "roteiro.json"))):
+    T[k]["dur"] = v; assert v % 12 == 0

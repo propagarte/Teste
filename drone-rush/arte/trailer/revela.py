@@ -6,7 +6,7 @@ from scipy.ndimage import gaussian_filter, zoom
 DADOS = os.environ.get("TRAILER_DADOS", os.path.expanduser("~/.cache/drone-rush-trailer"))
 Q = ctypes.CDLL(f"{DADOS}/quadro.so")
 F = 24
-LADO = 1920
+LADO = 640 if os.environ.get("PREVIA") else 1920
 F4 = np.ctypeslib.ndpointer("f4", flags="C"); U1 = np.ctypeslib.ndpointer("u1", flags="C"); I4 = np.ctypeslib.ndpointer("i4", flags="C"); U2 = np.ctypeslib.ndpointer("u2", flags="C")
 ci, cf = ctypes.c_int, ctypes.c_float
 Q.bordas.argtypes = [F4, U1, ci, ci, U1, F4]
@@ -67,8 +67,9 @@ def luzes(cor, z, cam, f, lista, t, k=1.0):
         Q.feixe(cor, z, n, n, xa, xb, f, m, np.array(o, "f4"), np.array(d, "f4"), r0, tg, al, np.array(c, "f4") * g * k, _ru, 512, t)
 
 
-def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5):
-    """estado(t) -> (matriz da câmera, lente, {id: matriz}). Devolve cor linear e profundidade."""
+def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5, fundo=None):
+    """estado(t) -> (matriz da câmera, lente, {id: matriz}). Devolve cor linear e profundidade.
+    fundo: (máscara de saída, distância): marca o que está na frente dessa distância (o título passa por trás)."""
     xa, xb = faixas(lado)
     ac = np.zeros((lado, lado, 4), "f4"); zs = np.full((lado, lado), -1, "f4"); zm = None
     for i in range(sub):
@@ -84,12 +85,20 @@ def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5):
         Q.junta(ka.cor, kb_.cor, ka.conf, kb_.conf, ka.w, ka.h, *a, *b, s, lado, lado, xa, xb, ac, zs, 1.0)
         if i == sub // 2:
             zm = zs.copy()
+        if fundo:
+            np.add(fundo[0], (zs > 0) & (zs < fundo[1]), out=fundo[0])
     n = Q.tapa(ac, zm, lado, lado, xa, xb)
     cor = ac[..., :3] / np.maximum(ac[..., 3:], 1e-9)
     return np.ascontiguousarray(cor), np.where(zm > 0, zm, 1e5).astype("f4"), n
 
 
 _lut = {}
+
+
+def amplia(a, r, n):
+    """Amplia a imagem a por r até n pontos de lado, com os centros dos pontos no lugar certo (sem quadriculado)."""
+    x = np.clip((np.arange(n) + .5) / r - .5, 0, len(a) - 1); i = np.minimum(x.astype(int), len(a) - 2); f = (x - i).astype("f4")
+    b = a[i] * (1 - f)[:, None] + a[i + 1] * f[:, None]; return (b[:, i] * (1 - f) + b[:, i + 1] * f).astype("f4")
 
 
 def acaba(cor, z, P, n=0, lado=LADO):
@@ -108,14 +117,12 @@ def acaba(cor, z, P, n=0, lado=LADO):
         r = max(1, int(sg / 2)); d = q if r == 1 else q[:len(q) // r * r, :len(q) // r * r].reshape(len(q) // r, r, len(q) // r, r, 3).mean((1, 3))
         g = np.stack([gaussian_filter(d[..., c], sg * k / r) for c in range(3)], -1)
         if r > 1:
-            g = np.stack([zoom(g[..., c], (len(q) / len(d)), order=1)[:len(q), :len(q)] for c in range(3)], -1)
-            if g.shape != b.shape:
-                g = np.pad(g, ((0, len(q) - g.shape[0]), (0, len(q) - g.shape[1]), (0, 0)), mode="edge")
+            g = np.stack([amplia(g[..., c], r, len(q)) for c in range(3)], -1)
         b += g * w
     b *= P.get("brilho", .5)
     if P.get("veu"):
-        b += np.stack([gaussian_filter(p[::4, ::4, c], 14 * k) for c in range(3)], -1).repeat(4, 0).repeat(4, 1)[:len(p), :len(p)] * P["veu"]
-    cor = cor + np.stack([zoom(b[..., c], 4, order=1) for c in range(3)], -1).astype("f4")
+        m4 = len(p) // 4 * 4; pq = np.minimum(p[:m4, :m4], 30).reshape(m4 // 4, 4, m4 // 4, 4, 3).mean((1, 3)); v = np.stack([amplia(gaussian_filter(pq[..., c], 14 * k), len(p) / len(pq), len(p)) for c in range(3)], -1); b += v * P["veu"]
+    cor = cor + np.stack([amplia(b[..., c], 4, lado) for c in range(3)], -1)
     nm = P.get("lut", "m")
     if nm not in _lut:
         _lut[nm] = np.ascontiguousarray(np.load(f"{DADOS}/lut_{nm}.npy").astype("f4"))
@@ -129,18 +136,18 @@ def recorta(o):
     return o[k:n - k], o[:, k:n - k]
 
 
-def prova(arq, P, saida, lado=None):
+def prova(arq, P, saida, lado=None, nome=None):
     from PIL import Image
     k = Chave(arq, P); lado = lado or int(k.w / 1.035) // 4 * 4
     cam, lente = k.cam, k.m["lente"] * 1.035
     c, z, n = quadro(k, None, k.t, lambda t: (cam, lente, k.objs), lado, 1)
-    if P.get("feixes"):
-        import tomadas
-        luzes(c, z, cam, lente / 36 * lado, tomadas.feixes(k.t), k.t, P["feixes"])
+    if nome:
+        import extras
+        extras.poe(nome, k.t, c, z, cam, lente / 36 * lado, P)
     Image.fromarray((acaba(c, z, P, 0, lado) >> 8).astype("u1")).save(saida)
 
 
 if __name__ == "__main__":  # python revela.py TOMADA prova.npz saida.png [lado]
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from tomadas_pos import POS
-    prova(sys.argv[2], POS[sys.argv[1]], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else None)
+    prova(sys.argv[2], POS[sys.argv[1]], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else None, sys.argv[1])
