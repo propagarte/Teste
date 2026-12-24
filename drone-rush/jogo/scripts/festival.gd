@@ -279,7 +279,7 @@ func atualiza(cam: Vector3, dt: float, noite: float) -> void:
 		_tempo_livre += dt
 		batida = _tempo_livre * BPM / 60.0
 	RenderingServer.global_shader_parameter_set("g_batida", batida)
-	var perto := cam.distance_to(_palco) < 330.0
+	var perto := cam.distance_to(_palco) < 330.0 and cam.x < 235.0 # dentro do Distrito Neon, o show é só som ao longe
 	if perto != _aceso:
 		_aceso = perto
 		for f in _feixes:

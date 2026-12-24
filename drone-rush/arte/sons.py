@@ -87,6 +87,39 @@ def vila():
     return laco(L, .5)
 
 
+def cidade():
+    """Distrito Neon à noite: rumor de trânsito, carros no asfalto molhado, zumbido dos letreiros, vozes e música abafada."""
+    n = 16.5
+    t = T(n)
+    L = passa(rng.standard_normal((len(t), 2)), 40, 260) * .30
+    L += passa(rng.standard_normal((len(t), 2)), 260, 1400) * .035 * (1 + .3 * np.sin(2 * np.pi * .11 * t))[:, None]
+    for _ in range(9):  # carro que passa: chiado do pneu na água, de um lado para o outro
+        c, d = rng.uniform(.8, n - .8), rng.uniform(.55, 1.1)
+        env = np.exp(-((t - c) / d) ** 2) * rng.uniform(.05, .13)
+        s = passa(rng.standard_normal(len(t)), 700, 5200) * env + passa(rng.standard_normal(len(t)), 60, 190) * env * 2.2
+        p = np.clip(.5 + rng.choice([-1, 1]) * (t - c) / (3 * d), 0, 1)
+        L += np.stack([s * np.sqrt(1 - p), s * np.sqrt(p)], 1)
+    for f, p in ((120, .3), (240, .6), (360, .45)):  # transformadores dos letreiros
+        s = np.sin(2 * np.pi * f * t) * .010 * (1 + .2 * np.sin(2 * np.pi * 7.3 * t))
+        L += np.stack([s * (1 - p), s * p], 1)
+    b = 60 / 104  # música vazando de um bar, só os graves passam pela parede
+    m = np.zeros(len(t))
+    for k in range(int(n / b)):
+        i = int(k * b * SR)
+        tt = T(.34)
+        s = np.sin(2 * np.pi * (48 * tt + 5 * (1 - np.exp(-tt * 26)))) * np.exp(-tt * 9)
+        m[i:i + len(s)] += s[:len(m) - i] * .16
+        f = [55, 55, 65.4, 49][k // 4 % 4] * (2 if k % 4 == 3 else 1)
+        tt = T(b * .9)
+        s = np.sin(2 * np.pi * f * tt) * np.minimum(1, tt * 60) * np.exp(-tt * 2.2) * .10
+        m[i:i + len(s)] += s[:len(m) - i]
+    L += passa(m, None, 420)[:, None] * np.array([.7, 1.0])
+    v = passa(rng.standard_normal((len(t), 2)), 280, 1300)  # conversa indistinta
+    silaba = np.clip(passa(rng.standard_normal((len(t), 2)), None, 5) * 14, 0, 1.4)
+    L += v * silaba * .035
+    return laco(L, .6)
+
+
 def publico():
     t = T(8.5)
     L = np.zeros((len(t), 2))
@@ -219,3 +252,4 @@ if __name__ == "__main__":
     t = T(.07)
     salva("toque", np.sin(2 * np.pi * 1250 * t) * np.exp(-t * 90) + .4 * np.sin(2 * np.pi * 2500 * t) * np.exp(-t * 130), .4)
     salva("fim", sum(np.pad(sino(f, 2.2), (int(i * .13 * SR), int((4 - i) * .13 * SR))) for i, f in enumerate((523.3, 659.3, 784, 987.8, 1046.5))), .7)
+    salva("cidade", cidade(), .6)

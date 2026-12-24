@@ -70,6 +70,31 @@ const TAB := {
 	"tela_falante": {t = "tecido", m = 0.10, c = Color(0.075, 0.075, 0.08), r = 1.1, n = 1.5},
 	"tela_metal": {t = "tecido", m = 0.03, c = Color(0.42, 0.42, 0.44), met = 0.8, r = 0.5, n = 1.6},
 	"tecido_preto": {t = "tecido", m = 0.3, c = Color(0.03, 0.03, 0.033)},
+	# Distrito Neon
+	"concreto_forma": {t = "concreto_forma", m = 2.6, c = Color(0.72, 0.72, 0.76), s = 0.5},
+	"pastilha": {t = "pastilha", m = 1.6},
+	"placa_fachada": {t = "placa_fachada", m = 3.0, c = Color(0.42, 0.43, 0.48), r = 0.85},
+	"porta_enrolar": {t = "porta_enrolar", m = 2.0, c = Color(0.70, 0.72, 0.76), s = 0.5},
+	"chapa_xadrez": {t = "chapa_xadrez", m = 1.0, met = 0.7},
+	"telha_metal": {t = "telha_metal", m = 2.0, met = 0.3, s = 0.3},
+	"granito": {t = "granito", m = 2.0, r = 0.8},
+	"tijolo": {t = "tijolo", m = 2.0, s = 0.5},
+	"container": {t = "container", m = 3.0, c = Color(0.10, 0.34, 0.28), s = 0.7},
+	"azul_caixa": {t = "metal", m = 1.0, c = Color(0.05, 0.20, 0.50), r = 1.0, n = 0.2, s = 0.4},
+	"toldo": {t = "tecido", m = 0.5, cv = 1.0, s = 0.3},
+	"fruta": {t = "reboco", m = 0.3, cv = 1.0, r = 0.5, n = 0.3},
+	"terra_vaso": {t = "parede_pedra", m = 0.8, c = Color(0.20, 0.14, 0.09)},
+	"ferro_verde": {t = "metal", m = 1.0, c = Color(0.05, 0.22, 0.18), r = 0.95, n = 0.4},
+	"branco_metal": {t = "metal", m = 1.0, c = Color(0.78, 0.79, 0.82), r = 0.6, n = 0.2},
+	"ladrilho_gal": {t = "granito", m = 1.6, c = Color(1.5, 1.45, 1.40), r = 0.45, n = 0.5},
+	"asfalto_seco": {t = "asfalto", m = 3.0, r = 0.75},
+	"faixa": {t = "reboco", m = 2.0, c = Color(0.62, 0.62, 0.60), r = 0.7},
+	"faixa_amarela": {t = "reboco", m = 1.0, c = Color(0.80, 0.52, 0.05), r = 0.7},
+	"faixa_alerta": {t = "reboco", m = 1.0, c = Color(0.80, 0.52, 0.05), r = 0.8, s = 0.6},
+	"saco_lixo": {t = "metal", m = 0.3, c = Color(0.012, 0.012, 0.014), r = 0.55, n = 1.0},
+	"roda_liga": {t = "metal", m = 0.5, c = Color(0.55, 0.56, 0.58), met = 1.0, r = 0.55, n = 0.1},
+	"trem_branco": {t = "metal", m = 2.0, c = Color(0.86, 0.87, 0.90), r = 0.35, n = 0.05, v = 0.6},
+	"placa_carro": {t = "metal", m = 0.5, c = Color(0.80, 0.82, 0.85), r = 0.7, n = 0.0},
 	"tapete": {t = "tecido", m = 0.5, c = Color(0.34, 0.06, 0.07), n = 1.6},
 }
 
@@ -104,6 +129,8 @@ static func _luminoso(cor: Color, forca: float) -> StandardMaterial3D:
 
 ## `peca` é o nome do modelo: define qual atlas de luz pré-calculada usar.
 static func pega(nome: String, peca := "") -> Material:
+	if nome in ["vitrine", "neon_letreiros", "neon_tubo", "painel_led", "lataria", "neon_asfalto", "neon_calcada", "vidro_escuro", "vidro_carro"] or nome.begins_with("fachada_"):
+		peca = "" # desenhados por conta própria: um material só para o bairro inteiro
 	var arq := "res://modelos/%s_luz.webp" % peca
 	var tem_luz := peca != "" and ResourceLoader.exists(arq)
 	var ch := nome + ("|" + peca if tem_luz else "")
@@ -114,7 +141,38 @@ static func pega(nome: String, peca := "") -> Material:
 
 
 static func _cria(nome: String, luz: String) -> Material:
+	if nome.begins_with("fachada_"):
+		return _fachada(nome.trim_prefix("fachada_"))
 	match nome:
+		"vitrine": return _sh("vitrine", {t_quartos = tex("neon_interiores")})
+		"neon_letreiros": return _sh("letreiro_neon", {t_atlas = tex("neon_letreiros")})
+		"neon_tubo": return _sh("tubo_neon")
+		"painel_led": return _sh("painel_led", {t_anuncios = load("res://texturas/lista_anuncios.webp")})
+		"maquina": return _sh("maquina", {t_ruido = tex("ruido")})
+		"janela_trem": return _sh("janela_trem")
+		"lataria": return _sh("lataria", {t_ruido = tex("ruido")})
+		"neon_asfalto": return _chao_neon({t_cor = tex("asfalto_cor"), t_normal = tex("asfalto_normal"), t_orm = tex("asfalto_orm"), t_cor2 = tex("asfalto_gasto_cor"), metros = 2.6})
+		"neon_calcada": return _chao_neon({t_cor = tex("calcada_cor"), t_normal = tex("calcada_normal"), t_orm = tex("calcada_orm"), t_cor2 = tex("calcada_cor"), metros = 2.4, calcada = 1.0})
+		"luz_quente": return _luminoso(Color(1.0, 0.72, 0.42), 2.6)
+		"luz_fria": return _luminoso(Color(0.80, 0.92, 1.0), 2.4)
+		"luz_vermelha": return _luminoso(Color(1.0, 0.06, 0.03), 4.0)
+		"luz_taxi": return _luminoso(Color(1.0, 0.75, 0.20), 1.8)
+		"lanterna": return _luminoso(Color(1.0, 0.16, 0.05), 2.0)
+		"farol": return _luminoso(Color(0.95, 0.97, 1.0), 2.8)
+		"lanterna_carro": return _luminoso(Color(1.0, 0.03, 0.02), 1.9)
+		"vidro_escuro":
+			var m := StandardMaterial3D.new()
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color(0.03, 0.05, 0.06, 0.34)
+			m.roughness = 0.05
+			m.metallic_specular = 0.7
+			return m
+		"vidro_carro":
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.010, 0.013, 0.016)
+			m.roughness = 0.05
+			m.metallic_specular = 0.8
+			return m
 		"vidro": return _sh("vidro", {t_ruido = tex("ruido")})
 		"folhagem": return _sh("folhagem", {t_cor = tex("folhagem_cor"), t_normal = tex("folhagem_normal")})
 		"capim": return _sh("capim", {t_ruido = tex("ruido"), t_luz = tex("chao_luz")})
@@ -167,5 +225,39 @@ static func _cria(nome: String, luz: String) -> Material:
 		p.cor = Color(p.cor.r * q.ganho, p.cor.g * q.ganho, p.cor.b * q.ganho)
 	if luz != "":
 		p.t_luz = load(luz)
-		p.usa_luz = 1.0
+		p["luz_neon" if "/neon_" in luz else "usa_luz"] = 1.0
 	return _sh("superficie", p)
+
+
+## Tipos de prédio do Distrito Neon: tamanho dos vãos, revestimento fotografado e quem ocupa os cômodos.
+const FACHADAS := {
+	"escritorio": {t = "placa_fachada", m = 3.0, c = Color(0.30, 0.31, 0.35), celula = Vector2(3.0, 3.7), vao = Vector4(0.05, 0.20, 0.95, 0.90), acesas = 0.50, quais = Vector4(11, 12, 11, 15), cortina = 0.18, divisa = 2.0},
+	"residencial": {t = "pastilha", m = 1.6, c = Color(0.62, 0.58, 0.55), celula = Vector2(3.1, 3.0), vao = Vector4(0.17, 0.26, 0.83, 0.86), acesas = 0.58, quais = Vector4(8, 9, 10, 13), cortina = 0.55, divisa = 2.0},
+	"pastilha": {t = "pastilha", m = 1.6, c = Color(0.34, 0.50, 0.52), celula = Vector2(2.4, 3.2), vao = Vector4(0.20, 0.24, 0.80, 0.84), acesas = 0.60, quais = Vector4(8, 10, 13, 9), cortina = 0.45},
+	"tijolo": {t = "tijolo", m = 2.0, c = Color(0.85, 0.80, 0.80), celula = Vector2(2.65, 3.2), vao = Vector4(0.22, 0.26, 0.78, 0.84), acesas = 0.52, quais = Vector4(13, 8, 10, 9), cortina = 0.42, divisa = 2.0},
+	"hotel": {t = "granito", m = 2.0, c = Color(0.95, 0.86, 0.82), celula = Vector2(2.5, 3.2), vao = Vector4(0.20, 0.10, 0.80, 0.88), acesas = 0.55, quais = Vector4(14, 9, 14, 8), cortina = 0.60},
+	"vidro": {t = "metal", m = 1.0, c = Color(0.05, 0.055, 0.065), celula = Vector2(1.75, 3.8), vao = Vector4(0.02, 0.10, 0.98, 0.985), acesas = 0.40, quais = Vector4(11, 12, 15, 11), cortina = 0.12, recuo = 0.05},
+	"concreto": {t = "concreto_forma", m = 2.6, c = Color(0.55, 0.55, 0.60), celula = Vector2(4.2, 3.4), vao = Vector4(0.36, 0.40, 0.64, 0.80), acesas = 0.35, quais = Vector4(10, 13, 8, 10), cortina = 0.35},
+}
+
+
+static func _fachada(tipo: String) -> ShaderMaterial:
+	var q: Dictionary = FACHADAS[tipo]
+	var p := {t_quartos = tex("neon_interiores"), t_ruido = tex("ruido"), t_cor = tex(q.t + "_cor"), t_normal = tex(q.t + "_normal"), t_orm = tex(q.t + "_orm"), metros = Vector2(q.m, q.m), cor = q.c}
+	for k in ["celula", "vao", "acesas", "quais", "cortina", "divisa", "recuo"]:
+		if q.has(k):
+			p[k] = q[k]
+	return _sh("fachada", p)
+
+
+static func _chao_neon(p: Dictionary) -> ShaderMaterial:
+	p.t_mapa = tex("neon_chao_mapa")
+	p.t_luz = tex("neon_chao_luz")
+	p.t_onda = tex("agua_normal")
+	var m := _sh("chao_neon", p)
+	var arq := "res://texturas/lista_reflexos.webp"
+	if ResourceLoader.exists(arq):
+		m.set_shader_parameter("t_pano", load(arq))
+		m.set_shader_parameter("nos", Neon.nos_reflexo())
+		m.set_shader_parameter("tem_pano", 1.0)
+	return m

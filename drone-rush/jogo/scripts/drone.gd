@@ -15,7 +15,7 @@ var vel := Vector3.ZERO
 var acel := Vector3.ZERO
 var giro_vel := 0.0
 var pousado := false
-var limite := Rect2(-150, -430, 300, 580)
+var limites: Array[Rect2] = [Rect2(-150, -430, 300, 580), Rect2(110, -430, 312, 262)] ## Vila e Festival; estrada e Distrito Neon (x, z)
 var teto := 96.0
 var fora := false
 var modelo: Node3D
@@ -231,22 +231,25 @@ func _physics_process(dt: float) -> void:
 	# limite do mapa: a contenção cresce e empurra de volta
 	var p := global_position
 	fora = false
-	for e in [0, 1]:
-		var v := p.x if e == 0 else p.z
-		var lo := limite.position.x if e == 0 else limite.position.y
-		var hi := lo + (limite.size.x if e == 0 else limite.size.y)
-		var emp := 0.0
-		if v < lo + 6.0:
-			emp = (lo + 6.0 - v)
-		elif v > hi - 6.0:
-			emp = (hi - 6.0 - v)
-		if emp != 0.0:
-			fora = true
-			var k := clampf(absf(emp) / 6.0, 0.0, 1.0)
-			if e == 0:
-				alvo.x = lerpf(alvo.x, signf(emp) * 4.0 * k, k)
-			else:
-				alvo.z = lerpf(alvo.z, signf(emp) * 4.0 * k, k)
+	# as áreas se encostam: vale a folga da melhor delas; perto da borda, empurra para dentro dessa
+	var melhor := limites[0]
+	var folga := -1e9
+	for r in limites:
+		var g := minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.z - r.position.y, r.end.y - p.z))
+		if g > folga:
+			folga = g
+			melhor = r
+	if folga < 6.0:
+		fora = true
+		var dentro := Vector2(clampf(p.x, melhor.position.x + 6.0, melhor.end.x - 6.0), clampf(p.z, melhor.position.y + 6.0, melhor.end.y - 6.0))
+		for e in 2:
+			var emp := dentro.x - p.x if e == 0 else dentro.y - p.z
+			if emp != 0.0:
+				var k := clampf(absf(emp) / 6.0, 0.0, 1.0)
+				if e == 0:
+					alvo.x = lerpf(alvo.x, signf(emp) * 4.0 * k, k)
+				else:
+					alvo.z = lerpf(alvo.z, signf(emp) * 4.0 * k, k)
 	if p.y > teto - 3.0:
 		alvo.y = minf(alvo.y, (teto - p.y) * 1.5)
 	var erro := alvo - vel

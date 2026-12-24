@@ -35,7 +35,8 @@ func passo(p: Vector3) -> void:
 	for i in vaos.size():
 		var v := vaos[i]
 		var c: Vector3 = v.c
-		if absf(p.x - c.x) > 9.0 or absf(p.z - c.z) > 9.0:
+		var alc := maxf(9.0, v.w * 0.5 + 3.0)
+		if absf(p.x - c.x) > alc or absf(p.z - c.z) > alc:
 			continue
 		var n: Vector3 = v.n
 		var a := (_antes - c).dot(n)

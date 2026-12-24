@@ -5,11 +5,15 @@ extends Node3D
 signal passou(indice: int, centro: bool)
 signal terminou(r: Dictionary)
 
-const PISTA := "vila_do_sol"
+const PISTAS := [
+	{id = "vila_do_sol", nome = "Vila do Sol", sobre = "Ruas, ponte e praça ao entardecer.", lugar = 0},
+	{id = "distrito_neon", nome = "Distrito Neon", sobre = "Galeria, átrio, estação e passarela entre torres.", lugar = 4},
+]
 const CENTRO := 0.62
 const NOTAS := [0, 3, 5, 7, 10, 12, 15, 12, 10, 7, 10, 12, 15, 19]
 
 var arcos: Array[Dictionary] = []
+var pista := ""              ## vazio nos arcos do treinamento
 var atual := 0
 var oficial := true          ## falso nos arcos do treinamento: vale nos dois sentidos e não grava recorde
 var tempo := 0.0
@@ -37,6 +41,8 @@ func monta(lista: Array) -> void:
 		if i < lista.size() - 1:
 			dir += (chao.call(i + 1) - chao.call(i)).normalized()
 		dir = dir.normalized()
+		if a.size() > 4: # passagem estreita: o arco olha para o corredor, não para o próximo arco
+			dir = Vector3(a[4], 0, a[5]).normalized()
 		var t := TorusMesh.new()
 		t.outer_radius = a[3] + 0.17
 		t.inner_radius = a[3]
@@ -99,7 +105,7 @@ func prepara(p: Vector3) -> void:
 	rota.clear()
 	_antes = p
 	correndo = false
-	var rec = Config.d.recordes.get(PISTA)
+	var rec = Config.d.recordes.get(pista)
 	_rota_f = rec.rota if rec and oficial else []
 	_pinta()
 
@@ -161,11 +167,11 @@ func _fim() -> void:
 		a.malha.visible = false
 	if not oficial:
 		return
-	var rec = Config.d.recordes.get(PISTA)
+	var rec = Config.d.recordes.get(pista)
 	var antes: float = rec.tempo if rec else 0.0
 	var novo := antes <= 0.0 or tempo < antes
 	if novo:
-		Config.d.recordes[PISTA] = {tempo = snappedf(tempo, 0.001), centros = centros, rota = rota.duplicate()}
+		Config.d.recordes[pista] = {tempo = snappedf(tempo, 0.001), centros = centros, rota = rota.duplicate()}
 	var eco := false
 	if centros >= 3 and not Config.d.eco:
 		Config.d.eco = true

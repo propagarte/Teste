@@ -10,7 +10,7 @@ uniform sampler2DArray t_orm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D t_mapa : filter_linear_mipmap, repeat_disable;
 uniform sampler2D t_luz : filter_linear_mipmap, repeat_disable;
 uniform sampler2D t_ruido : filter_linear_mipmap, repeat_enable;
-uniform vec4 area = vec4(-160.0, -480.0, 320.0, 640.0);
+uniform vec4 area = vec4(-160.0, -480.0, 640.0, 640.0);
 uniform float agua = -1.7;
 varying vec3 mundo;
 varying vec3 raio;

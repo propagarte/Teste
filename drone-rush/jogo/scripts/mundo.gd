@@ -9,6 +9,8 @@ var vaos: Array[Dictionary] = []      ## aberturas atravessáveis, em coordenada
 var interiores: Array[Dictionary] = [] ## {inv: Transform3D, caixa: AABB}
 var construcoes := 0                   ## quantas construções podem ser atravessadas
 var festival: Festival
+var neon: Neon
+var pai: Node3D = self                 ## onde entram as próximas peças
 var _pecas := {}
 var _estatico: StaticBody3D
 var _arv_mmi: Array[MultiMeshInstance3D] = []
@@ -22,26 +24,39 @@ var _capim_centro := Vector2(1e9, 1e9)
 var _lampadas: Array[Vector3] = []
 var _luzes: Array[OmniLight3D] = []
 var _t_luz := 0.0
+var _vagas: Array[Dictionary] = []     # lâmpada real -> qual ponto de luz ela representa agora
+var _quer: Array = []
+var _forca_lamp := 1.0
+var _id_viaduto := -1
+
+const COR_POSTE := Color(1.0, 0.70, 0.40)
 
 
 func peca(nome: String) -> Dictionary:
 	if _pecas.has(nome):
 		return _pecas[nome]
-	var r := {malha = null, forma = null, dados = {}}
+	var r := {malha = null, detalhe = null, forma = null, nomes = [], dados = {}}
 	var cena: Node = (load("res://modelos/%s.glb" % nome) as PackedScene).instantiate()
 	for m: MeshInstance3D in cena.find_children("*", "MeshInstance3D", true, false):
-		if String(m.name).ends_with("_col"):
+		if String(m.name).ends_with("_col") or m.get_child_count() > 0: # a malha com corpo é a da colisão
 			continue
-		r.malha = m.mesh
+		if String(m.name).ends_with("_det"):
+			r.detalhe = m.mesh # letras miúdas, trincos, frutas: só de perto
+		else:
+			r.malha = m.mesh
 	for c: CollisionShape3D in cena.find_children("*", "CollisionShape3D", true, false):
 		var f := c.shape as ConcavePolygonShape3D
 		f.backface_collision = true
 		r.forma = f
 	cena.free()
-	var malha: Mesh = r.malha
-	for i in malha.get_surface_count():
-		var mt := malha.surface_get_material(i)
-		malha.surface_set_material(i, Materiais.pega(mt.resource_name, nome))
+	for malha: Mesh in [r.malha, r.detalhe]:
+		if malha == null:
+			continue
+		for i in malha.get_surface_count():
+			var mt := malha.surface_get_material(i)
+			if malha == r.malha:
+				r.nomes.append(mt.resource_name)
+			malha.surface_set_material(i, Materiais.pega(mt.resource_name, nome))
 	var j := "res://modelos/%s.json" % nome
 	if FileAccess.file_exists(j):
 		r.dados = JSON.parse_string(FileAccess.get_file_as_string(j))
@@ -66,15 +81,29 @@ func poe(nome: String, t: Transform3D, parede := Color.WHITE, tinta := Color(0.0
 	m.set_instance_shader_parameter("cor_parede", parede)
 	m.set_instance_shader_parameter("cor_tinta", tinta)
 	m.set_instance_shader_parameter("lampada", lampada)
-	add_child(m)
+	pai.add_child(m)
+	if p.detalhe:
+		var de := MeshInstance3D.new()
+		de.mesh = p.detalhe
+		de.transform = t
+		de.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# a distância conta do centro da peça: soma o raio dela
+		de.visibility_range_end = 62.0 + p.detalhe.get_aabb().size.length() * 0.5
+		pai.add_child(de)
 	if p.forma:
 		_forma(p.forma, t)
 		_sombra(m, p, t)
-	var direto: bool = nome in ["ponte", "portal", "palco"]
+	var direto: bool = nome in ["ponte", "portal", "palco", "neon_portico"] or nome == "neon_viaduto"
 	var lst: Array = p.dados.get("vaos", [])
 	if lst.size() > 1 or direto:
 		var id := construcoes
-		construcoes += 1
+		if nome == "neon_viaduto": # vários trechos iguais contam como um viaduto só
+			if _id_viaduto < 0:
+				_id_viaduto = id
+				construcoes += 1
+			id = _id_viaduto
+		else:
+			construcoes += 1
 		for v in lst:
 			vaos.append({id = id, tipo = nome, direto = direto, c = t * v3(v.c), n = (t.basis * v3(v.n)).normalized(), w = v.w, h = v.h})
 	for v in p.dados.get("volumes", []):
@@ -101,7 +130,7 @@ func _sombra(m: MeshInstance3D, p: Dictionary, t: Transform3D) -> void:
 	s.mesh = p.sombra
 	s.transform = t * Transform3D(Basis().scaled(Vector3(0.993, 1.0, 0.993)), Vector3(0, -0.07, 0))
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	add_child(s)
+	pai.add_child(s)
 
 
 func _forma(f: Shape3D, t: Transform3D) -> void:
@@ -148,7 +177,10 @@ func monta() -> void:
 	festival.mundo = self
 	add_child(festival)
 	festival.monta(d)
-	await _passo(0.92, "Acendendo as luzes")
+	neon = Neon.new()
+	add_child(neon)
+	await neon.monta(self)
+	await _passo(0.97, "Acendendo as luzes")
 	_pool_luzes()
 	Sons.no_espaco(self, "agua", Vector3(0, 1.5, -2), 2.2, 34.0)
 	aplica_qualidade()
@@ -210,7 +242,7 @@ func multi(malha: Mesh, ts: Array, dados: Array = [], cores := false) -> MultiMe
 			mm.set_instance_custom_data(i, dados[i])
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
-	add_child(n)
+	pai.add_child(n)
 	return n
 
 
@@ -392,14 +424,8 @@ func atualiza(cam: Vector3, dt: float, tudo := false) -> void:
 			_capim_vivos[f[0]][0].queue_free()
 		_capim_vivos[f[0]] = [_faz_capim(f[0], f[1], nv.densidade), f[1]]
 		n += 1
-	# as seis lâmpadas reais seguem a câmera; as demais são só brilho e luz pintada no chão
-	_t_luz -= dt
-	if _t_luz <= 0.0 or tudo:
-		_t_luz = 0.25
-		var ord := _lampadas.duplicate()
-		ord.sort_custom(func(a, b): return a.distance_squared_to(cam) < b.distance_squared_to(cam))
-		for i in _luzes.size():
-			_luzes[i].position = ord[i]
+	neon.atualiza(cam, dt)
+	_segue_luzes(cam, dt, tudo)
 	var t := Time.get_ticks_msec() * 0.001
 	for b: Node3D in get_tree().get_nodes_in_group("barcos"):
 		var f: float = b.get_meta("fase")
@@ -407,22 +433,49 @@ func atualiza(cam: Vector3, dt: float, tudo := false) -> void:
 		b.rotation.z = sin(t * 0.6 + f * 2.0) * 0.022
 
 
+## As seis lâmpadas reais seguem a câmera; as demais são só brilho e luz pintada. Quem troca de lugar apaga e acende devagar.
+func _segue_luzes(cam: Vector3, dt: float, tudo: bool) -> void:
+	_t_luz -= dt
+	if _t_luz <= 0.0 or tudo:
+		_t_luz = 0.25
+		if neon.dentro:
+			_quer = neon.lampadas(cam, _luzes.size())
+		else:
+			var ord := _lampadas.duplicate()
+			ord.sort_custom(func(a, b): return a.distance_squared_to(cam) < b.distance_squared_to(cam))
+			_quer = ord.slice(0, _luzes.size()).map(func(p): return [p, COR_POSTE, 1.5])
+	var livres := _quer.duplicate()
+	for s in _vagas:
+		s.fica = livres.has(s.alvo)
+		if s.fica:
+			livres.erase(s.alvo)
+	for i in _vagas.size():
+		var s := _vagas[i]
+		s.forca = 1.0 if tudo and s.fica else move_toward(s.forca, 1.0 if s.fica else 0.0, dt * 3.5)
+		if not s.fica and (s.forca <= 0.0 or tudo) and not livres.is_empty():
+			s.alvo = livres.pop_front()
+			s.forca = 1.0 if tudo else 0.0
+			_luzes[i].position = s.alvo[0]
+			_luzes[i].light_color = s.alvo[1]
+		_luzes[i].light_energy = _forca_lamp * s.forca * (s.alvo[2] if s.alvo else 0.0)
+		_luzes[i].visible = _forca_lamp > 0.0 # a quantidade não muda no meio do voo: evita preparar efeitos de novo
+
+
 func _pool_luzes() -> void:
 	for i in 6: # o renderizador móvel aceita oito por objeto; duas vagas ficam para o palco e os fogos
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.70, 0.40)
+		l.light_color = COR_POSTE
 		l.omni_range = 11.0
 		l.omni_attenuation = 1.4
 		l.light_specular = 0.6
 		l.shadow_enabled = false
 		add_child(l)
 		_luzes.append(l)
+		_vagas.append({alvo = [], forca = 0.0, fica = false})
 
 
 func lampadas(forca: float) -> void:
-	for l in _luzes:
-		l.light_energy = forca * 1.5
-		l.visible = forca > 0.05
+	_forca_lamp = forca if forca > 0.05 else 0.0
 
 
 func aplica_qualidade() -> void:

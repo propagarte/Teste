@@ -3,12 +3,14 @@ extends Node3D
 
 ## Vistas desenhadas durante o carregamento: [posição, para onde olha].
 const AQUECE := [[Vector3(0, 6, 24), Vector3(0, 3, -20)], [Vector3(0, 1.8, -37), Vector3(0.6, 1.4, -41)], [Vector3(-20, 5, -125), Vector3(0, 0, -160)], [Vector3(0, 9, -285), Vector3(0, 8, -352)],
-	[Vector3(-24, 10, -376), Vector3(40, 10, -310)], [Vector3(1.5, 3.4, -343), Vector3(0, 2.6, -352)]]
+	[Vector3(-24, 10, -376), Vector3(40, 10, -310)], [Vector3(1.5, 3.4, -343), Vector3(0, 2.6, -352)],
+	[Vector3(186, 5, -300), Vector3(290, 8, -300)], [Vector3(284, 14, -262), Vector3(330, 6, -330)], [Vector3(246, 3, -318), Vector3(246, 3, -340)], [Vector3(202, 3, -280), Vector3(202, 2, -250)]]
 const LUGARES := [
 	{nome = "Rua da Varanda", p = Vector3(0, 5, 23), r = 0.0},
 	{nome = "Praça da Igreja", p = Vector3(24, 7, 3), r = -PI / 2},
 	{nome = "Ponte de Pedra", p = Vector3(0, 9, -112), r = 0.0},
 	{nome = "Festival Aurora", p = Vector3(0, 6, -238), r = 0.0},
+	{nome = "Distrito Neon", p = Vector3(160, 6.5, -299.5), r = -PI / 2},
 ]
 const ARCOS_TREINO := [[0, 5.0, 12, 2.1], [0, 5.4, 1, 2.1], [0, 5.8, -10, 2.1]]
 
@@ -16,7 +18,8 @@ var mundo: Mundo
 var clima: Clima
 var drone: Drone
 var camera: CameraVoo
-var corrida: Corrida
+var corridas: Array[Corrida] = []
+var corrida: Corrida         ## a pista escolhida
 var arcos_treino: Corrida
 var treino := Treino.new()
 var passagens: Passagens
@@ -33,6 +36,7 @@ var _fps: Label
 var _inicio := 0
 var _area := ""
 var _vila: AudioStreamPlayer
+var _cidade: AudioStreamPlayer
 var _larga := 0
 var _qual := {}
 
@@ -75,10 +79,13 @@ func _ready() -> void:
 	drone.bateu.connect(_bateu)
 	camera.drone = drone
 	camera.mundo = mundo
-	corrida = _nova_corrida(mundo.d.arcos, true)
-	corrida.passou.connect(_passou)
-	corrida.terminou.connect(_fim_corrida)
-	arcos_treino = _nova_corrida(ARCOS_TREINO, false)
+	for i in Corrida.PISTAS.size():
+		var c := _nova_corrida([mundo.d.arcos, mundo.neon.d.arcos][i], Corrida.PISTAS[i].id)
+		c.passou.connect(_passou)
+		c.terminou.connect(_fim_corrida)
+		corridas.append(c)
+	corrida = corridas[0]
+	arcos_treino = _nova_corrida(ARCOS_TREINO, "")
 	arcos_treino.passou.connect(_passou_treino)
 	passagens = Passagens.new(mundo.vaos)
 	passagens.completou.connect(_travessia)
@@ -95,6 +102,7 @@ func _ready() -> void:
 	hud.total_passagens = mundo.construcoes
 	hud.botao.connect(_botao)
 	_vila = Sons.continuo(self, "vila")
+	_cidade = Sons.continuo(self, "cidade")
 	Comandos.acao.connect(_botao)
 	Comandos.controle_mudou.connect(_controle)
 	Config.mudou.connect(aplica_graficos)
@@ -146,9 +154,10 @@ func _aquece() -> void:
 		await get_tree().process_frame
 
 
-func _nova_corrida(lista: Array, oficial: bool) -> Corrida:
+func _nova_corrida(lista: Array, pista: String) -> Corrida:
 	var c := Corrida.new()
-	c.oficial = oficial
+	c.pista = pista
+	c.oficial = pista != ""
 	c.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(c)
 	c.monta(lista)
@@ -185,6 +194,11 @@ func comeca(m: String, lugar := 0) -> void:
 	tela.fecha()
 	corrida.para()
 	arcos_treino.para()
+	if m == "corrida":
+		for i in corridas.size():
+			if Corrida.PISTAS[i].lugar == lugar:
+				corrida = corridas[i]
+		hud.corrida = corrida
 	treino.etapa = -1
 	drone.vmax = Drone.V_TREINO if m == "treino" else Drone.V_LIVRE
 	drone.coloca(l.p, l.r)
@@ -212,7 +226,7 @@ func comeca(m: String, lugar := 0) -> void:
 		treino.comeca(drone.global_position, drone.rumo)
 	elif m == "corrida":
 		Comandos.ativo = false
-		var rec = Config.d.recordes.get(Corrida.PISTA)
+		var rec = Config.d.recordes.get(corrida.pista)
 		hud.recorde = rec.tempo if rec else 0.0
 		corrida.prepara(l.p)
 		for t in ["3", "2", "1"]:
@@ -251,6 +265,7 @@ func pausa(p := true, qual := "pausa") -> void:
 func _pediu(a: String, v) -> void:
 	match a:
 		"modo": comeca(v)
+		"correr": comeca("corrida", Corrida.PISTAS[v].lugar)
 		"continuar": pausa(false) if modo != "" else menu()
 		"recomecar": comeca(modo, _inicio)
 		"reposicionar":
@@ -299,8 +314,8 @@ func _botao(n: String) -> void:
 func _reposiciona() -> void:
 	if not drone.ativo or modo == "":
 		return
-	var alvo: Vector3 = LUGARES[0].p
-	var rumo := 0.0
+	var alvo: Vector3 = LUGARES[_inicio].p
+	var rumo: float = LUGARES[_inicio].r
 	if modo == "corrida":
 		if not corrida.correndo:
 			return
@@ -316,6 +331,7 @@ func _reposiciona() -> void:
 			if d < perto:
 				perto = d
 				alvo = l.p
+				rumo = l.r
 	drone.coloca(alvo, rumo)
 	if modo == "corrida":
 		corrida._antes = alvo
@@ -401,13 +417,17 @@ func _travessia(tipo: String, total: int) -> void:
 	if modo != "livre":
 		return
 	Config.d.casas_max = maxi(Config.d.casas_max, total)
-	var nomes := {"ponte": "Por baixo da ponte", "portal": "Bem-vindo ao Festival", "palco": "Pelo palco", "igreja": "Por dentro da igreja", "coreto": "Pelo coreto"}
+	var nomes := {"ponte": "Por baixo da ponte", "portal": "Bem-vindo ao Festival", "palco": "Pelo palco", "igreja": "Por dentro da igreja", "coreto": "Pelo coreto",
+		"neon_portico": "Bem-vindo ao Distrito Neon", "neon_galeria": "Pela galeria", "neon_atrio": "Pelo vão da torre", "neon_mercado": "Por dentro do mercado", "neon_estacionamento": "Pelo estacionamento",
+		"neon_estacao": "Pela estação do monotrilho", "neon_passarela": "Pela passarela", "neon_viaduto": "Por baixo do viaduto"}
 	hud.diz(nomes.get(tipo, "Casa atravessada"), "%d de %d travessias" % [total, mundo.construcoes])
 	Sons.toca("centro", 1.0, 0.7)
 	Comandos.vibra(0.5, 0.08)
 
 
 func _nome_area(p: Vector3) -> String:
+	if Neon.distancia(p) < 4.0:
+		return "Distrito Neon"
 	return "Festival Aurora" if p.z < -206.0 else ("Canal da Ponte" if p.z < -122.0 else "Vila do Sol")
 
 
@@ -419,6 +439,7 @@ func _physics_process(dt: float) -> void:
 	var p := drone.global_position
 	passagens.passo(p)
 	corrida.passo(p, drone.rumo, dt)
+	mundo.neon.fisica(p, dt)
 	arcos_treino.passo(p, drone.rumo, dt)
 	if modo == "treino" and treino.etapa >= 0:
 		treino.passo(drone, dt)
@@ -449,7 +470,9 @@ func _process(dt: float) -> void:
 		mundo.lampadas(clima.lampada)
 		mundo.festival.atualiza(p, dt, clima.noite)
 		drone.farol(clima.noite if drone.ativo else 0.0)
-	_vila.volume_linear = move_toward(_vila.volume_linear, 0.0 if get_tree().paused else 0.55 * smoothstep(-175.0, -95.0, p.z), dt)
+	var som_neon := 0.0 if get_tree().paused else 0.62 * mundo.neon.peso
+	_cidade.volume_linear = move_toward(_cidade.volume_linear, som_neon, dt)
+	_vila.volume_linear = move_toward(_vila.volume_linear, 0.0 if get_tree().paused else 0.55 * smoothstep(-175.0, -95.0, p.z) * smoothstep(230.0, 150.0, p.x), dt)
 	_adapta(dt)
 
 

@@ -7,6 +7,7 @@ uniform float noite = 0.0;   // 0 dia, 1 noite
 uniform float quente = 1.0;  // 1 poente, 0 manhã clara
 uniform vec3 lua = vec3(0.45, 0.50, -0.55);
 uniform float energia = 1.0;
+uniform float cidade = 0.0;  // clarão do Distrito Neon
 
 float fbm(vec2 p) {
 	vec3 a = textureLod(t_ruido, p, 0.0).rgb;
@@ -38,6 +39,8 @@ void sky() {
 	vec3 dia = fundo(d, cs);
 	vec3 nt = mix(vec3(0.0030, 0.0055, 0.0150), vec3(0.018, 0.017, 0.030), exp(-max(d.y, 0.0) * 5.0));
 	nt += vec3(0.055, 0.018, 0.030) * exp(-max(d.y, 0.0) * 9.0) * pow(max(cs * 0.5 + 0.5, 0.0), 2.0);
+	float bx = exp(-max(d.y, 0.0) * 4.2);
+	nt += mix(vec3(0.115, 0.022, 0.085), vec3(0.016, 0.070, 0.115), 0.5 + 0.5 * sin(atan(d.z, d.x) * 2.0 + 0.6)) * bx * cidade;
 	vec3 L = normalize(lua);
 	float cl = dot(d, L);
 	vec3 c = mix(dia, nt, noite);
@@ -72,6 +75,7 @@ void sky() {
 		vec3 nu = mix(som, luz, borda * (1.0 - den * 0.55));
 		nu += luz * pow(max(cs, 0.0), 14.0) * (1.0 - den) * 0.9;
 		nu = mix(nu, vec3(0.016, 0.018, 0.030) + vec3(0.05, 0.055, 0.07) * borda * pow(max(cl, 0.0), 3.0), noite);
+		nu += mix(vec3(0.060, 0.016, 0.055), vec3(0.014, 0.034, 0.060), n) * exp(-d.y * 2.6) * cidade * borda;
 		cobre = cob * hf * mix(0.90, 0.62, noite);
 		c = mix(c, nu, cobre);
 		// cirros finos no alto

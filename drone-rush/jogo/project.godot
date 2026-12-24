@@ -64,7 +64,7 @@ lights_and_shadows/positional_shadow/atlas_size.mobile=2048
 reflections/sky_reflections/roughness_layers=6
 reflections/reflection_atlas/reflection_size=256
 reflections/reflection_atlas/reflection_count=4
-limits/global_shader_variables/buffer_size=16384
+limits/global_shader_variables/buffer_size=65536
 limits/opengl/max_lights_per_object=8
 
 [shader_globals]

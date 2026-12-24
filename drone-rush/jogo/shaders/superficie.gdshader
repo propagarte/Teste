@@ -13,6 +13,7 @@ uniform vec2 metros = vec2(1.0);
 uniform vec3 cor : source_color = vec3(1.0);
 uniform int tingir = 0; // 0 fixa, 1 parede, 2 esquadria
 uniform float usa_luz = 0.0;
+uniform float luz_neon = 0.0; // atlas do Distrito Neon: alfa = céu, RGB = luz colorida
 uniform float metalico = 0.0;
 uniform float rugosidade = 1.0;
 uniform float relevo = 1.0;
@@ -41,8 +42,10 @@ void fragment() {
 	c *= cor * tinta;
 	c *= mix(vec3(1.0), COLOR.rgb, usa_cor_vertice);
 	float rug = orm.g * rugosidade;
-	vec2 luz = texture(t_luz, UV2).rg;
-	luz = mix(vec2(1.0, 0.0), luz * luz, usa_luz);
+	vec4 atlas = texture(t_luz, UV2);
+	atlas *= atlas;
+	vec2 luz = mix(mix(vec2(1.0, 0.0), atlas.rg, usa_luz), vec2(atlas.a, 0.0), luz_neon);
+	vec3 neon = atlas.rgb * luz_neon;
 	if (sujeira > 0.0) {
 		// escorridos e umidade: mais fortes perto do chão e onde a luz não chega
 		vec3 r = texture(t_ruido, vec2((mundo.x + mundo.z) * 0.11, mundo.y * 0.035)).rgb;
@@ -57,11 +60,12 @@ void fragment() {
 	NORMAL_MAP_DEPTH = relevo;
 	ROUGHNESS = clamp(rug, 0.04, 1.0);
 	METALLIC = metalico;
-	SPECULAR = 0.5 * smoothstep(0.02, 0.5, luz.r + luz.g * 0.3);
+	SPECULAR = 0.5 * smoothstep(0.02, 0.5, luz.r + luz.g * 0.3 + neon.r + neon.b);
 	AO = min(orm.r, 1.0) * luz.r;
 	AO_LIGHT_AFFECT = 0.15;
 	CLEARCOAT = verniz;
 	CLEARCOAT_ROUGHNESS = 0.08;
 	EMISSION = c * luz.g * vec3(1.0, 0.60, 0.27) * 1.9 * mix(0.30, 1.0, g_lampada) * lampada;
+	EMISSION += c * neon * 3.2 * mix(0.25, 1.0, g_lampada);
 	EMISSION += emissao * mix(1.0, g_lampada, emissao_noite) + c * raio * luz.r;
 }

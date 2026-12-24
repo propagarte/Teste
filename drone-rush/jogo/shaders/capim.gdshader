@@ -7,7 +7,7 @@ global uniform float g_lampada;
 global uniform float g_capim_alcance;
 uniform sampler2D t_ruido : filter_linear_mipmap, repeat_enable;
 uniform sampler2D t_luz : filter_linear_mipmap, repeat_disable;
-uniform vec4 area = vec4(-160.0, -480.0, 320.0, 640.0);
+uniform vec4 area = vec4(-160.0, -480.0, 640.0, 640.0);
 varying vec3 v;
 varying vec3 tom;
 varying vec2 luz;

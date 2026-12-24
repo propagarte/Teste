@@ -5,7 +5,7 @@ global uniform float g_noite;
 uniform sampler2D t_onda : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D t_luz : filter_linear, repeat_disable;
 uniform sampler2D t_ruido : filter_linear_mipmap, repeat_enable;
-uniform vec4 area = vec4(-160.0, -480.0, 320.0, 640.0);
+uniform vec4 area = vec4(-160.0, -480.0, 640.0, 640.0);
 varying vec3 mundo;
 
 void vertex() {

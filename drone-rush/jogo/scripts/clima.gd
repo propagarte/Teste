@@ -19,6 +19,9 @@ var _k := -1.0
 var _expo := 1.0
 var _olho := 1.0
 var _modo := -1
+var _kn := -1.0
+
+const NEVOA_NEON := Color(0.105, 0.045, 0.120)
 
 
 func _ready() -> void:
@@ -81,9 +84,13 @@ func aplica_qualidade() -> void:
 func atualiza(pos: Vector3, forca := false) -> void:
 	var modo: int = Config.d.luz
 	var k := smoothstep(-118.0, -222.0, pos.z) if modo == AUTO else 0.0
+	var kn := snappedf(smoothstep(80.0, 5.0, Neon.distancia(pos)), 0.02)
+	if modo == AUTO:
+		k = maxf(k, kn) # no Distrito Neon é sempre noite, venha de onde vier
 	k = snappedf(k, 0.01)
-	if modo == _modo and is_equal_approx(k, _k) and not forca:
+	if modo == _modo and is_equal_approx(k, _k) and is_equal_approx(kn, _kn) and not forca:
 		return
+	_kn = kn
 	_modo = modo
 	_k = k
 	var a: Dictionary = Q[["tarde", "tarde", "noite", "manha"][modo]]
@@ -106,6 +113,13 @@ func atualiza(pos: Vector3, forca := false) -> void:
 	amb.ambient_light_energy = lerpf(1.55, 1.0, noite)
 	amb.ambient_light_sky_contribution = lerpf(1.0, 0.45, noite)
 	amb.ambient_light_color = Color(0.105, 0.125, 0.215)
+	# clarão roxo e azul da cidade na névoa, no céu e na luz ambiente
+	var c := kn * noite
+	ceu.set_shader_parameter("cidade", c)
+	amb.fog_light_color = amb.fog_light_color.lerp(NEVOA_NEON, c)
+	amb.fog_density = lerpf(amb.fog_density, 0.0034, c)
+	amb.ambient_light_color = amb.ambient_light_color.lerp(Color(0.165, 0.110, 0.260), c)
+	amb.ambient_light_energy = lerpf(amb.ambient_light_energy, 1.15, c)
 	_expo = lerpf(a.exp, b.exp, k)
 	amb.tonemap_exposure = _expo * _olho
 	RenderingServer.global_shader_parameter_set("g_noite", noite)

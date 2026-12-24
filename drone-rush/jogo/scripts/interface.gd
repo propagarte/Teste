@@ -256,6 +256,7 @@ func solta_carga() -> void:
 func prepara() -> void:
 	_telas.menu = _tela_menu()
 	_telas.hangar = _tela_hangar()
+	_telas.pistas = _tela_pistas()
 	_telas.ajustes = _tela_ajustes()
 	_telas.mapa = _tela_mapa()
 	_telas.pausa = _tela_pausa()
@@ -277,7 +278,7 @@ func _tela_menu() -> Control:
 	v.custom_minimum_size.x = 430
 	c.add_child(v)
 	v.add_child(_rot("DRONE RUSH", 96, TXT, _f_t))
-	var s := _rot("Da Vila do Sol ao Festival Aurora", 23, FRA)
+	var s := _rot("Vila do Sol, Festival Aurora e Distrito Neon", 23, FRA)
 	v.add_child(s)
 	var e := Control.new()
 	e.custom_minimum_size.y = 22
@@ -285,8 +286,8 @@ func _tela_menu() -> Control:
 	var a := _principal(_bt("Voo livre", func(): pediu.emit("modo", "livre"), 34, 74))
 	a.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	v.add_child(a)
-	for q in [["Corrida", "corrida"], ["Treinamento", "treino"]]:
-		var b := _bt(q[0], func(): pediu.emit("modo", q[1]), 30, 64)
+	for q in [["Corrida", func(): abre("pistas")], ["Treinamento", func(): pediu.emit("modo", "treino")]]:
+		var b := _bt(q[0], q[1], 30, 64)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		v.add_child(b)
 	var h := _linha(10)
@@ -298,8 +299,32 @@ func _tela_menu() -> Control:
 	var r := _rot("", 20, FRA)
 	v.add_child(r)
 	_atualizar.append(func():
-		var x = Config.d.recordes.get(Corrida.PISTA)
-		r.text = "Seu recorde na corrida: %s" % Hud.relogio(x.tempo) if x else ("Primeira vez? Comece pelo treinamento." if not Config.d.treino_feito else ""))
+		r.text = "Primeira vez? Comece pelo treinamento." if not Config.d.treino_feito else "")
+	return c
+
+
+func _tela_pistas() -> Control:
+	var c := _tela()
+	c.add_child(_sombra_esq(900))
+	var v := _coluna(14)
+	v.position = Vector2(96, 84)
+	v.custom_minimum_size.x = 520
+	c.add_child(v)
+	v.add_child(_rot("Corrida", 72, TXT, _f_t))
+	v.add_child(_rot("14 arcos contra o relógio. Seu melhor tempo vira um fantasma.", 21, FRA))
+	for i in Corrida.PISTAS.size():
+		var q: Dictionary = Corrida.PISTAS[i]
+		var b := _bt(q.nome, func(): pediu.emit("correr", i), 34, 74)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if i == 0:
+			_principal(b)
+		v.add_child(b)
+		var r := _rot("", 20, FRA)
+		v.add_child(r)
+		_atualizar.append(func():
+			var x = Config.d.recordes.get(q.id)
+			r.text = "%s   Recorde %s" % [q.sobre, Hud.relogio(x.tempo)] if x else "%s   Ainda sem recorde" % q.sobre)
+	v.add_child(_bt("Voltar", volta, 24, 56))
 	return c
 
 
@@ -484,7 +509,7 @@ func _aba_som() -> Control:
 
 func _tela_mapa() -> Control:
 	var c := _tela()
-	var v := _painel(c, 1000, 620)
+	var v := _painel(c, 1240, 620)
 	var topo := _linha(10)
 	var t := _rot("Mapa", 44, TXT, _f_t)
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -497,7 +522,7 @@ func _tela_mapa() -> Control:
 	m.texture = Materiais.tex("minimapa")
 	m.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	m.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	m.custom_minimum_size = Vector2(245, 490)
+	m.custom_minimum_size = Vector2(490, 490)
 	m.name = "mapa"
 	m.draw.connect(_desenha_mapa.bind(m))
 	h.add_child(m)
@@ -522,7 +547,7 @@ var rumo_drone := 0.0
 
 func _desenha_mapa(m: TextureRect) -> void:
 	var esc := m.size.y / 640.0
-	var o := Vector2((m.size.x - 320.0 * esc) * 0.5, 0)
+	var o := Vector2((m.size.x - 640.0 * esc) * 0.5, 0)
 	var ponto := func(p: Vector3) -> Vector2: return o + Vector2(p.x + 160.0, p.z + 480.0) * esc
 	for i in lugares.size():
 		var p: Vector2 = ponto.call(lugares[i].p)

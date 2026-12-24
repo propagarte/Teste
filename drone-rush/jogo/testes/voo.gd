@@ -41,13 +41,14 @@ func pilota(pontos: Array, vmax := 1.0, lim := 60.0) -> float:
 	return t
 
 
-func corre() -> void:
-	print("— corrida")
+func corre(pista := 0) -> void:
+	var qual: Dictionary = Corrida.PISTAS[pista]
+	print("— corrida: %s" % qual.nome)
 	var bateu := [0]
 	j.drone.bateu.connect(func(f):
 		bateu[0] += 1
 		print("         toque a %.1f m/s em %s" % [f, j.drone.global_position]))
-	j.comeca("corrida")
+	j._pediu("correr", pista)
 	Comandos.roteiro = {}
 	while not j.corrida.correndo:
 		await get_tree().physics_frame
@@ -62,9 +63,9 @@ func corre() -> void:
 	var t: float = await pilota(rota, 0.75, 240.0)
 	ok(not fim[0].is_empty(), "completa os 14 arcos (%s, %d no centro, %d toques)" % [Hud.relogio(fim[0].get("tempo", 0.0)), fim[0].get("centros", 0), bateu[0]])
 	ok(bateu[0] == 0, "o traçado dos arcos não esbarra em nada")
-	ok(Config.d.recordes.has(Corrida.PISTA) and Config.d.recordes[Corrida.PISTA].rota.size() > 50, "grava recorde e fantasma")
+	ok(Config.d.recordes.has(qual.id) and Config.d.recordes[qual.id].rota.size() > 50, "grava recorde e fantasma")
 	ok(Config.d.eco == (fim[0].get("centros", 0) >= 3), "Eco liberado só com 3 centros")
-	j.comeca("corrida")
+	j._pediu("correr", pista)
 	await passos(30)
 	ok(j.corrida._rota_f.size() > 50, "a segunda corrida carrega o fantasma")
 
@@ -192,6 +193,80 @@ func toque() -> void:
 	Comandos.roteiro = {}
 
 
+## As oito travessias, o monotrilho, o trânsito e os limites do Distrito Neon.
+func distrito() -> void:
+	print("— Distrito Neon")
+	var d: Drone = j.drone
+	var n: Neon = j.mundo.neon
+	var bateu := [0]
+	d.bateu.connect(func(f):
+		bateu[0] += 1
+		if bateu[0] < 12: print("         toque a %.1f m/s em %s" % [f, d.global_position]))
+	j.comeca("livre", 3)
+	Comandos.roteiro = {}
+	await passos(30)
+	var saiu := [false]
+	var t := await pilota([Vector3(20, 14, -232), Vector3(56, 16, -205), Vector3(102, 13, -214), Vector3(136, 11, -246), Vector3(158, 8, -299.5)], 1.0, 60.0)
+	saiu[0] = d.fora
+	ok(t > 0.0 and not saiu[0], "voa do Festival até o distrito em %.0f s sem sair do mapa" % t)
+	n._parada = 1e6 # o trem espera fora da estação durante o teste das travessias
+	var total := 0
+	for q in [["pórtico", [Vector3(178, 5, -300)]],
+			["galeria", [Vector3(240, 5, -302), Vector3(246, 3, -308), Vector3(246, 3, -330), Vector3(246, 3, -357)]],
+			["átrio", [Vector3(246, 21, -357), Vector3(323, 21, -357), Vector3(323, 9, -356), Vector3(323, 9, -330), Vector3(323, 9, -306)]],
+			["estação", [Vector3(323, 27.5, -300), Vector3(352, 27.5, -300), Vector3(349, 20, -332), Vector3(348.9, 13, -326), Vector3(348.9, 12.9, -300), Vector3(348.9, 12.9, -280)]],
+			["passarela", [Vector3(340, 30, -258), Vector3(312, 30, -240), Vector3(300.4, 23.4, -250), Vector3(300.4, 23.3, -266), Vector3(300.4, 23.2, -271), Vector3(290, 23, -271), Vector3(279.7, 23.2, -271), Vector3(279.7, 23.4, -278)]],
+			["viaduto", [Vector3(288, 29, -290), Vector3(291, 18, -372), Vector3(290, 4.5, -396), Vector3(290, 4.5, -406), Vector3(290, 4.5, -418.5)]],
+			["estacionamento", [Vector3(290, 4.5, -396), Vector3(290, 24, -378), Vector3(228, 24, -358), Vector3(202, 20, -357.5), Vector3(202, 2.3, -357.5), Vector3(202, 2.3, -335), Vector3(202, 2.3, -309)]],
+			["mercado", [Vector3(202, 3.4, -290), Vector3(202, 3.4, -266), Vector3(202, 3.4, -243)]]]:
+		t = await pilota(q[1], 0.3 if q[0] == "passarela" else 0.6, 90.0)
+		total += 1
+		ok(t > 0.0 and j.passagens.feitas.size() == total, "travessia: %s (%d de 8) em %.0f s" % [q[0], j.passagens.feitas.size(), t])
+		if j.passagens.feitas.size() != total:
+			total = j.passagens.feitas.size()
+	ok(bateu[0] == 0, "as oito travessias cabem com folga (%d toques)" % bateu[0])
+	ok(j._area == "Distrito Neon" and j.clima.noite > 0.98 and j.clima._kn > 0.9, "é noite de neon no distrito, com nome na tela")
+	n._parada = 0.0
+	d.coloca(Vector3(302, 40, -300), 0.0)
+	Comandos.roteiro = {}
+	var perto := 1e9
+	var parou := false
+	var andou := false
+	var v0 := {}
+	for a in n._carros.size():
+		v0[a] = 0.0
+	for k in 120 * 70:
+		await get_tree().physics_frame
+		parou = parou or n._parada > 0.0
+		andou = andou or n._trem_v > 11.0
+		if k % 12 == 0:
+			for a in n._carros.size():
+				v0[a] += n._carros[a].v * 0.1
+				for b in a:
+					var e: float = n._carros[a].no.position.distance_to(n._carros[b].no.position)
+					if e < 2.6 and perto > 2.6:
+						print("         carros %d e %d a %.1f m em %s, passo %d" % [a, b, e, n._carros[a].no.position - Neon.CENTRO, k])
+					perto = minf(perto, e)
+	var menor := 1e9
+	for c in v0:
+		menor = minf(menor, v0[c])
+	ok(andou and parou, "o monotrilho corre e para na estação")
+	ok(perto > 2.6, "nenhum carro atravessa outro em 70 s (menor distância entre centros %.1f m)" % perto)
+	ok(menor > 60.0, "todos os carros andam (o mais lento fez %.0f m)" % menor)
+	for q in [[Vector3(415, 30, -300), 1.0, 0.0], [Vector3(300, 30, -424), 0.0, 1.0], [Vector3(300, 30, -174), 0.0, -1.0]]:
+		d.coloca(q[0], 0.0)
+		Comandos.roteiro = {lado = q[1], frente = q[2]}
+		await passos(420)
+		var p := d.global_position
+		ok(p.x < 422.5 and p.z > -430.5 and p.z < -167.0, "limite do distrito segura o drone (%.0f, %.0f)" % [p.x, p.z])
+	for q in [[Vector3(268, 6, -300), 0.17], [Vector3(268, 6, -288.6), 0.33]]:
+		d.coloca(q[0], 0.0)
+		Comandos.roteiro = {sobe = -1.0}
+		await passos(420)
+		ok(d.pousado and absf(d.global_position.y - q[1]) < 0.12, "pousa na %s (y = %.2f)" % ["avenida" if q[1] < 0.2 else "calçada", d.global_position.y])
+	Comandos.roteiro = {}
+
+
 func _ready() -> void:
 	Config.d = Config.PADRAO.duplicate(true)
 	j = (load("res://cenas/principal.tscn") as PackedScene).instantiate()
@@ -206,6 +281,18 @@ func _ready() -> void:
 	if so.has("corrida"):
 		await corre()
 		get_tree().quit()
+		return
+	if so.has("neon"):
+		await distrito()
+		Comandos.roteiro = null
+		print("FALHAS: %d" % falhas)
+		get_tree().quit(mini(falhas, 100))
+		return
+	if so.has("neon_corrida"):
+		await corre(1)
+		Comandos.roteiro = null
+		print("FALHAS: %d" % falhas)
+		get_tree().quit(mini(falhas, 100))
 		return
 	await toque()
 	if so.has("toque"):

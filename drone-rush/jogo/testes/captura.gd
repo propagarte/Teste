@@ -39,6 +39,24 @@ const CENAS := {
 	"noite": {p = Vector3(1.0, 3.6, 2), r = 0.1, fpv = false, luz = 2},
 	"corrida": {p = Vector3(-13, 7.4, -30), r = 0.95, fpv = false, modo = "corrida", arco = 2},
 	"perto": {livre = Vector3(0.75, 4.5, 5.0), alvo = Vector3(0, 4.18, 6), p = Vector3(0, 4.2, 6), r = 0.0, fpv = false},
+	"neon": {p = Vector3(160, 6.0, -299.5), r = -PI / 2, fpv = false, inc = 4.0},
+	"neon_avenida": {p = Vector3(236, 5.0, -298), r = -PI / 2 + 0.05, fpv = false, inc = 5.0},
+	"neon_cruza": {p = Vector3(286, 7.0, -276), r = 0.25, fpv = false, inc = 6.0},
+	"neon_galeria": {p = Vector3(246, 3.0, -318), r = 0.0, fpv = false},
+	"neon_atrio": {p = Vector3(323, 8.0, -302), r = 0.0, fpv = false, inc = 6.0},
+	"neon_mercado": {p = Vector3(202, 3.2, -287), r = PI, fpv = false},
+	"neon_vagas": {p = Vector3(202, 2.4, -309), r = 0.0, fpv = false},
+	"neon_estacao": {p = Vector3(352, 13.4, -326), r = PI, fpv = false},
+	"neon_passarela": {p = Vector3(290, 24.0, -240), r = 0.0, fpv = false, inc = -4.0},
+	"neon_viaduto": {p = Vector3(290, 4.0, -384), r = 0.0, fpv = false, inc = 2.0},
+	"neon_alto": {p = Vector3(205, 66, -215), r = -0.85, fpv = true, inc = -20.0},
+	"neon_rua": {p = Vector3(300, 3.4, -238.2), r = -PI / 2, fpv = false, inc = 3.0},
+	"neon_calcada": {livre = Vector3(262, 1.9, -289.6), alvo = Vector3(276, 2.6, -286.5), p = Vector3(268, 9, -300), r = 0.0, fpv = false},
+	"neon_vitrine": {livre = Vector3(247, 2.2, -286.8), alvo = Vector3(242, 2.6, -280), p = Vector3(268, 9, -300), r = 0.0, fpv = false},
+	"neon_longe": {p = Vector3(70, 34, -246), r = -PI / 2 + 0.2, fpv = true, inc = -4.0},
+	"neon_estrada": {p = Vector3(128, 9, -244), r = -PI / 2 - 0.45, fpv = false, inc = 3.0},
+	"neon_corrida": {p = Vector3(232, 5.0, -302), r = -1.35, fpv = false, modo = "corrida", pista = 1, arco = 2},
+	"pistas": {menu = "pistas"},
 	"mapa": {p = Vector3(0, 5, 23), r = 0.0, fpv = true, painel = "mapa"},
 	"pausa": {p = Vector3(0, 5, 23), r = 0.0, fpv = false, painel = "pausa"},
 }
@@ -93,6 +111,8 @@ func _ready() -> void:
 			j.drone.coloca(c.p, c.r)
 			if c.has("modo"):
 				j.modo = c.modo
+				j.corrida = j.corridas[c.get("pista", 0)]
+				j.hud.corrida = j.corrida
 				j.hud.modo = c.modo
 				j.hud.destino = null
 				j.corrida.prepara(c.p)

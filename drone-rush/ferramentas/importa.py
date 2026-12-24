@@ -3,6 +3,7 @@ import glob, os, subprocess, sys
 
 jogo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "jogo")
 novos = 0
+FORMA = {"lista_anuncios.webp": 2, "lista_reflexos.webp": 4}  # largura / altura de cada imagem da pilha
 for f in glob.glob(f"{jogo}/texturas/*.webp") + glob.glob(f"{jogo}/modelos/*.webp"):
     if os.path.exists(f + ".import"):
         continue
@@ -14,10 +15,10 @@ for f in glob.glob(f"{jogo}/texturas/*.webp") + glob.glob(f"{jogo}/modelos/*.web
     if ary:
         from PIL import Image
         w, h = Image.open(f).size
-        linhas += ["slices/horizontal=1", f"slices/vertical={h // w}"]
+        linhas += ["slices/horizontal=1", f"slices/vertical={h * FORMA.get(n, 1) // w}"]
     else:
         linhas += [f"compress/normal_map={1 if '_normal' in n else 0}", "detect_3d/compress_to=0"]
-        if n.startswith("pessoa_"):  # o alfa guarda a máscara da roupa: o motor não pode mexer nas cores por causa dele
+        if n.startswith("pessoa_") or n in ("neon_chao_mapa.webp", "neon_chao_luz.webp") or n.startswith("neon_") and n.endswith("_luz.webp"):  # o alfa guarda a máscara da roupa: o motor não pode mexer nas cores por causa dele
             linhas.append("process/fix_alpha_border=false")
     open(f + ".import", "w").write("\n".join(linhas) + "\n")
     novos += 1

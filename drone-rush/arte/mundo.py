@@ -6,7 +6,9 @@ from comum import *
 from PIL import Image
 from scipy import ndimage as ndi
 
-X0, X1, Z0, Z1 = -160.0, 160.0, -480.0, 160.0
+X0, X1, Z0, Z1 = -160.0, 480.0, -480.0, 160.0
+VILA_X = 160.0  # daqui para leste, só o Distrito Neon (z < -172) é visitável
+NEON = (290.0, -300.0, 120.0)  # centro e meia largura do Distrito Neon
 PX = 4  # pixels por metro no mapa de materiais
 W, H = int((X1 - X0) * PX), int((Z1 - Z0) * PX)
 rng = np.random.default_rng(2026)
@@ -53,14 +55,15 @@ RIO_Z, AGUA_Y = -152.0, -1.7
 def rio(x):
     x = np.asarray(x, float)
     meio = RIO_Z + 5.5 * np.sin(x / 48.0) * suave(12, 60, np.abs(x))
-    larg = 13.5 + np.maximum(0, -x - 125) * .42 + np.maximum(0, x - 170) * .05
+    larg = 13.5 + np.maximum(0, -x - 125) * .42 + np.maximum(0, x - 470) * .05
     return meio, larg
 
 
 def altura(x, z):
     x, z = np.asarray(x, float), np.asarray(z, float)
     dx, dz = np.maximum(np.abs(x) - 116, 0), np.maximum(np.maximum(z - 112, -402 - z), 0)
-    d = np.hypot(dx, dz)
+    ex, ez = np.maximum(np.maximum(100 - x, x - 620), 0), np.maximum(np.maximum(z + 172, -560 - z), 0)  # planície do Distrito Neon e da cidade ao fundo
+    d = np.minimum(np.hypot(dx, dz), np.hypot(ex, ez))
     h = (fbm(x, z, 38, 3, 5) - .5) * .32
     colina = fbm(x, z, 90, 4, 21)
     serra = fbm(x, z, 520, 6, 40, True)
@@ -72,14 +75,19 @@ def altura(x, z):
     h = h * (1 - .985 * vale * fora)
     fundo = -5.0
     marg = suave(w + 4.5, w - 1.5, r)
-    return h * (1 - marg) + fundo * marg
+    h = h * (1 - marg) + fundo * marg
+    neon = np.maximum(np.abs(x - NEON[0]), np.abs(z - NEON[1]))
+    h = np.where(neon < NEON[2] + 6, np.minimum(h, -.35 + .33 * suave(NEON[2] - 1, NEON[2] + 6, neon)), h)  # o piso do distrito é outro modelo
+    for bx, bz in ((128, -438), (462, -424)):  # morros por onde a via elevada entra e sai
+        h = h + 25 * np.exp(-((x - bx) ** 2 + (z - bz) ** 2) / 900) * suave(NEON[2] + 2, NEON[2] + 26, neon)
+    return h
 
 
 # ---------------------------------------------------------------- traçado
 RUAS = [  # (pontos, largura)
     ([(-104, -29), (104, -29)], 7.0), ([(-104, 35), (104, 35)], 7.0), ([(-33, -104), (-33, 104)], 7.0), ([(33, -104), (33, 104)], 7.0),
     ([(-92, -104), (92, -104)], 6.5), ([(-100, -126), (100, -126)], 9.0), ([(0, -104), (0, -134)], 8.0), ([(-100, 100), (100, 100)], 6.0),
-    ([(-100, -126), (-100, 100)], 6.0), ([(100, -126), (100, 100)], 6.0), ([(0, -170), (0, -214)], 8.0)]
+    ([(-100, -126), (-100, 100)], 6.0), ([(100, -126), (100, 100)], 6.0), ([(0, -170), (0, -214)], 8.0), ([(0, -194), (56, -194), (102, -207), (136, -240), (154, -280), (166, -300), (172, -300)], 8.0)]
 DIM = {"casa_a": (8.4, 9), "casa_b": (10.2, 10), "casa_c": (13, 10), "casa_d": (7, 9.4), "casa_e": (9.6, 9), "casa_f": (14, 11)}
 PAREDE = [(1.0, .985, .95), (1.0, .985, .95), (1.0, .97, .91), (.98, .90, .72), (.93, .78, .66), (.80, .88, .90), (.97, .93, .84), (.86, .90, .80)]
 TINTA = [(.07, .20, .42), (.05, .29, .22), (.42, .09, .06), (.62, .36, .06), (.10, .34, .42), (.20, .13, .09), (.30, .10, .20), (.13, .30, .12)]
@@ -181,6 +189,7 @@ r = np.abs(gz - m)
 areia = suave(w + 7 + borda * 5, w + 2, r) * (np.where(gz > m, suave(98, 110, np.abs(gx)), 1.0))
 # quintais e festival: terra onde há pisoteio
 q = fbm(gx, gz, 14, 4, 80)
+no_neon = np.maximum(np.abs(gx - NEON[0]), np.abs(gz - NEON[1])) < NEON[2] + 1
 vila = suave(112, 100, np.abs(gx)) * suave(-137, -130, gz) * suave(110, 104, gz)
 terra = vila * suave(.50, .62, q) * .9
 fest = np.exp(-((gx / 44) ** 4 + ((gz + 312) / 42) ** 4))
@@ -250,6 +259,8 @@ for _ in range(6000):  # quintais
 bosque = []
 for _ in range(60000):  # mata nas encostas e bordas do festival
     x, z = rng.uniform(-158, 158), rng.uniform(-478, 158)
+    if x > 96 and z < -176 and max(abs(x - 128) - 34, abs(z + 438) - 30) > 0:  # caminho e vista para o Distrito Neon
+        continue
     fora = max(abs(x) - 106, z - 108, -398 - z)
     fest_borda = z < -176 and (abs(x) > 84 + 10 * math.sin(z / 17))
     if not (fora > 0 or fest_borda):
@@ -266,12 +277,24 @@ for _ in range(60000):  # mata nas encostas e bordas do festival
     n += 1
     if n > 1150:
         break
+for _ in range(9000):  # margem do rio, estrada e morros em volta do Distrito Neon
+    x, z = rng.uniform(98, 478), rng.uniform(-478, -118)
+    mm, ww = rio(x)
+    if max(abs(x - NEON[0]), abs(z - NEON[1])) < NEON[2] + 5 or abs(z - mm) < ww + 5.5 or z > -128 and x < 160 or x > 418 and z > -400 and rng.random() < .5:
+        continue
+    if any((x - a) ** 2 + (z - b) ** 2 < 6.5 ** 2 for a, b in ocupado[-420:]) or not livre(x, z, 4, 3, 0) or -.2 > altura(x, z):
+        continue
+    planta(rng.choice(["palmeira", "palmeira_b", "arvore_a", "arvore_b", "ipe"], p=[.26, .22, .22, .22, .08] if z > -190 else [.05, .10, .40, .38, .07]), x, z, rng.uniform(.85, 1.3))
+    ocupado.append((x, z))
+    n += 1
+    if n > 1150 + 330:
+        break
 # floresta distante (só silhueta em impostores)
 longe = []
 for _ in range(9000):
     a, R = rng.uniform(0, 2 * math.pi), rng.uniform(150, 620)
     x, z = R * math.cos(a) * .95, -160 + R * math.sin(a) * 1.35
-    if X0 < x < X1 and Z0 < z < Z1:
+    if X0 < x < VILA_X and Z0 < z < Z1 or 98 < x < 640 and -600 < z < -118:
         continue
     y = float(altura(x, z))
     if y < 1.2:
@@ -300,6 +323,8 @@ for x in range(-90, 91, 15):
     if abs(x) > 6:
         poste(x, -130.4)
 for x, z in ((-8, -11), (8, -11), (-8, 8), (8, 8), (-25, -4), (25, -4), (-25, 10), (-6.5, 27), (6.5, 27), (-25, 27), (25, 27), (-25, -21.5), (25, -21.5), (39, -9.5), (39, 14.5)):
+    poste(x, z)
+for x, z in ((26, -199), (52, -188.6), (80, -206), (106, -201), (126, -238), (152, -258), (150, -292)):  # estrada para o Distrito Neon
     poste(x, z)
 for z in range(-206, -176, 10):
     poste(-5.6, z)
@@ -427,11 +452,13 @@ blocos, dados = [], bytearray()
 total = 0
 for bz in range(int(Z0) + 16, int(Z1) - 16, BL):
     for bx in range(int(X0) + 16, int(X1) - 16, BL):
+        if bx >= VILA_X - 16 and (bz > -140 or max(abs(bx + 8 - NEON[0]), abs(bz + 8 - NEON[1])) < NEON[2] - 6 or bx > 424):
+            continue
         dens = 4.2 if (abs(bx + 8) < 116 and bz > -140) else 2.6
         k = int(BL * BL * dens)
         x, z = bx + rng.random(k) * BL, bz + rng.random(k) * BL
         i, j = ((z - Z0) * PX).astype(int), ((x - X0) * PX).astype(int)
-        ok = (rng.random(k) > coberto[i, j] * 1.5) & (dist_casa[i, j] > .35)
+        ok = (rng.random(k) > coberto[i, j] * 1.5) & ~no_neon[i, j] & (dist_casa[i, j] > .35)
         x, z = x[ok], z[ok]
         if len(x) < 6:
             continue
@@ -452,7 +479,7 @@ ARCOS = [[0, 5.0, 8, 1.9], [0, 8.5, -19, 1.9], [-33, 7.5, -44, 1.9],
          [-33, 8.5, -86, 1.9], [-23.5, 5.0, -139, 1.9], [0, 0.35, -152, 1.55], [26, 4.5, -148, 1.9], [33, 13.0, -109, 1.9],
          [33, 5.5, -64, 1.9], [38.5, 13.5, -16, 1.9], [40, 19.0, 15, 1.9], [31, 12.0, 40, 1.9], [0, 7.0, 34, 1.9], [-20, 5.5, 13, 1.9]]
 
-mundo = {"limite": [-150, 150, -430, 150], "teto": 96, "agua": AGUA_Y, "area": [X0, Z0, X1 - X0, Z1 - Z0], "decolagem": [0, 5, 23, 0], "festival_decolagem": [0, 6, -238, 0],
+mundo = {"limites": [[-150, -430, 300, 580], [110, -430, 312, 262]], "teto": 96, "agua": AGUA_Y, "area": [X0, Z0, X1 - X0, Z1 - Z0], "decolagem": [0, 5, 23, 0], "festival_decolagem": [0, 6, -238, 0],
          "casas": casas, "objetos": objetos, "arvores": arv, "longe": longe, "postes": postes, "bancos": bancos, "barcos": barcos, "varais": varais, "festival": FEST,
          "gente": gente, "passeio": passeio, "caminhos": caminhos, "capim": {"bloco": BL, "blocos": blocos}, "arcos": ARCOS}
 json.dump(mundo, open(f"{SAIDA}/mundo.json", "w"), separators=(",", ":"), default=float)
@@ -465,6 +492,14 @@ for k in range(4):
     mm = mm * (1 - mapa[..., k:k + 1]) + v[k + 1] * mapa[..., k:k + 1]
 mm[altura(gx, gz) < AGUA_Y] = (.07, .20, .30)
 mm[occ] = (.78, .74, .66)
+if os.path.exists(f"{SAIDA}/neon.json"):
+    nj = json.load(open(f"{SAIDA}/neon.json"))
+    k = no_neon
+    mm[k] = (.20, .19, .26)
+    for x0, z0, x1, z1 in nj["quadras"]:
+        mm[(gx > x0) & (gx < x1) & (gz > z0) & (gz < z1)] = (.29, .27, .36)
+    for x0, z0, x1, z1, c0, c1, c2 in nj["plantas"]:
+        mm[(gx > x0) & (gx < x1) & (gz > z0) & (gz < z1)] = (c0, c1, c2)
 for a in arv:
     if "arbusto" not in a[0]:
         i, j, r = int((a[3] - Z0) * PX), int((a[1] - X0) * PX), int(7 * a[5])
