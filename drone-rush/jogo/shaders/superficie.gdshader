@@ -1,6 +1,7 @@
 // Superfícies do mundo: PBR com luz pré-calculada (céu + lâmpadas), tinta por instância e desgaste.
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
+#include "res://shaders/clarao.gdshaderinc"
 
 global uniform float g_lampada;
 uniform sampler2D t_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -25,9 +26,11 @@ instance uniform vec3 cor_tinta : source_color, instance_index(1) = vec3(1.0);
 instance uniform float lampada : instance_index(2) = 1.0;
 
 varying vec3 mundo;
+varying vec3 raio;
 
 void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	raio = clarao(mundo, normalize(mat3(MODEL_MATRIX) * NORMAL));
 }
 
 void fragment() {
@@ -60,5 +63,5 @@ void fragment() {
 	CLEARCOAT = verniz;
 	CLEARCOAT_ROUGHNESS = 0.08;
 	EMISSION = c * luz.g * vec3(1.0, 0.60, 0.27) * 1.9 * mix(0.30, 1.0, g_lampada) * lampada;
-	EMISSION += emissao * mix(1.0, g_lampada, emissao_noite);
+	EMISSION += emissao * mix(1.0, g_lampada, emissao_noite) + c * raio * luz.r;
 }

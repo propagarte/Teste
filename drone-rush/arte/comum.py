@@ -533,7 +533,7 @@ def exporta(m, obs, dados=True):
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=f"{SAIDA}/{m.nome}.glb", use_selection=True, export_format="GLB",
                               export_materials="EXPORT", export_image_format="NONE", export_yup=True, export_apply=True,
-                              export_tangents=False, export_animations=False)
+                              export_tangents=False, export_animations=False, export_vertex_color="ACTIVE" if m.usa_cor else "MATERIAL")
     cor_unica(f"{SAIDA}/{m.nome}.glb")
     if dados:
         d = {"luzes": [godot(p) for p, _ in m.luzes], "vaos": m.vaos, "volumes": m.volumes, "pontos": m.pontos}

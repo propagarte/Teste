@@ -337,22 +337,52 @@ for k, x, z in publico:
     if k in visto:
         continue
     visto.add(k)
-    pose = rng.choice(5, p=[.27, .20, .17, .20, .16]) if z < -300 else rng.choice(5, p=[.10, .08, .14, .22, .46])
-    gente.append([int(pose), round(k[0] * .62 + rng.uniform(-.14, .14), 2), round(k[1] * .62 + rng.uniform(-.14, .14), 2),
-                  round(math.atan2(-(0 - x), -(-352 - z)) + rng.uniform(-.35, .35), 2), round(rng.uniform(.92, 1.08), 2)])
+    pose = rng.choice([0, 1, 2, 3, 4, 5, 6], p=[.22, .13, .19, .13, .12, .18, .03]) if z < -300 else rng.choice([0, 1, 2, 3, 4, 5, 6, 7], p=[.06, .12, .10, .12, .22, .13, .17, .08])
+    px, pz = k[0] * .62 + rng.uniform(-.14, .14), k[1] * .62 + rng.uniform(-.14, .14)
+    # rosto no palco: +z da pessoa aponta para um ponto da boca de cena perto dela
+    vira = math.atan2(px * .35 - px, -346 - pz) + rng.uniform(-.22, .22)
+    if pose == 7:
+        vira += rng.choice([-1.2, 1.2])
+    gente.append([int(pose), round(px, 2), round(pz, 2), round(vira, 2), round(rng.uniform(.94, 1.06), 3)])
     if len(gente) >= 1500:
         break
-passeio = []
-for _ in range(90):  # pessoas passeando pela vila e entre as barracas
-    if rng.random() < .55:
-        x, z = rng.uniform(-24, 24), rng.uniform(-21, 27)
-        if math.hypot(x, z + 2) < 4.5 or math.hypot(x - 16.5, z - 14) < 5.5 or amostra(laje, x, z) < .5:
-            continue
-    else:
-        x, z = rng.uniform(-44, 44), rng.uniform(-292, -224)
-        if any(math.hypot(x - b[0], z - b[2]) < 3.2 for b in FEST["barracas"]):
-            continue
-    passeio.append([int(rng.choice([4, 4, 2, 4])), round(x, 2), round(z, 2), round(rng.uniform(0, 6.28), 2), round(rng.uniform(.92, 1.08), 2)])
+passeio = []  # [animação, x, z, giro, escala]
+
+
+def roda_de_gente(x, z, n, raio=.62):
+    """Grupo conversando: todos virados para o centro."""
+    a0 = rng.uniform(0, 6.28)
+    for i in range(n):
+        a = a0 + 2 * math.pi * i / n + rng.uniform(-.2, .2)
+        px, pz = x + raio * math.sin(a), z + raio * math.cos(a)
+        passeio.append([int(rng.choice([7, 7, 6])), round(px, 2), round(pz, 2), round(math.atan2(x - px, z - pz), 2), round(rng.uniform(.94, 1.06), 3)])
+
+
+for _ in range(400):
+    if len(passeio) >= 46:
+        break
+    x, z = rng.uniform(-24, 24), rng.uniform(-21, 27)
+    if math.hypot(x, z + 2) < 5.2 or math.hypot(x - 16.5, z - 14) < 6 or amostra(laje, x, z) < .5 or any((x - p[1]) ** 2 + (z - p[2]) ** 2 < 7 for p in passeio) or any((x - q[1]) ** 2 + (z - q[3]) ** 2 < 2.2 for q in postes):
+        continue
+    roda_de_gente(x, z, int(rng.choice([1, 2, 2, 3])))
+for b in bancos[::2]:  # sentados: o banco tem 0,46 m; a pessoa fica com os pés à frente
+    g = math.radians(b[2])
+    for s in (-.42, .40):
+        if rng.random() < .75:
+            passeio.append([9, round(b[0] + math.sin(g) * .30 + math.cos(g) * s, 2), round(b[1] + math.cos(g) * .30 - math.sin(g) * s, 2), round(g, 3), 1.0])
+n0 = len(passeio)
+for b in FEST["barracas"]:  # fila e conversa em frente às barracas
+    g = math.radians(b[3])
+    fx, fz = math.sin(g), math.cos(g)
+    for i in range(int(rng.integers(1, 4))):
+        d = 2.5 + i * .85
+        x, z = b[0] + fx * d + rng.uniform(-.2, .2), b[2] + fz * d + rng.uniform(-.2, .2)
+        passeio.append([6, round(x, 2), round(z, 2), round(math.atan2(-fx, -fz) + rng.uniform(-.3, .3), 2), round(rng.uniform(.94, 1.06), 3)])
+    if rng.random() < .8:
+        roda_de_gente(b[0] + fx * 4.6 + fz * 2.4, b[2] + fz * 4.6 - fx * 2.4, int(rng.choice([2, 3, 3])))
+# caminhos de quem passeia (voltas fechadas)
+caminhos = [[[-22, -20.5], [22, -20.5], [22, 28], [-22, 28]], [[-9.8, -9], [9.8, -9], [9.8, 6], [-9.8, 6]], [[-90, -24.2], [90, -24.2], [90, -33.4], [-90, -33.4]], [[-28.3, -60], [-28.3, 60], [-37.6, 60], [-37.6, -60]],
+            [[-60, -134.5], [60, -134.5], [60, -132], [-60, -132]], [[-3, -180], [3, -180], [3, -228], [-3, -228]], [[-38, -250], [-30, -286], [-22, -250]], [[34, -240], [40, -276], [26, -286], [22, -246]]]
 
 # ---------------------------------------------------------------- luz do chão: R contato/oclusão, G brilho dos postes e portas
 esc = 2
@@ -380,6 +410,12 @@ for c in casas + [{"t": "igreja", "p": [42.5, 0, 0], "g": -90}]:  # luz que esca
     lamp += .5 * np.exp(-((gx2 - c["p"][0] - dx * off) ** 2 + (gz2 - c["p"][2] - dz * off) ** 2) / 5.5)
 for b in FEST["barracas"]:
     lamp += .9 * np.exp(-((gx2 - b[0]) ** 2 + (gz2 - b[2]) ** 2) / 14)
+sombra = np.ones_like(ao)  # contato dos pés com o chão
+for g in gente + passeio:
+    i0, j0 = int((g[2] - Z0) * PX), int((g[1] - X0) * PX)
+    s = np.s_[max(i0 - 3, 0):i0 + 4, max(j0 - 3, 0):j0 + 4]
+    sombra[s] *= 1 - .55 * np.exp(-((gx2[s] - g[1]) ** 2 + (gz2[s] - g[2]) ** 2) / .075)
+ao = ao * np.maximum(sombra, .3)
 fundo_rio = np.clip((AGUA_Y - altura(gx2, gz2)) / 5.0, 0, 1)  # profundidade da água, para cor e espuma
 luz = np.dstack([np.clip(ao, 0, 1), np.sqrt(np.clip(lamp / 1.4, 0, 1)), fundo_rio])
 Image.fromarray((luz * 255 + .5).astype("uint8")).save(f"{TEX}/chao_luz.webp", quality=93, method=6)
@@ -418,7 +454,7 @@ ARCOS = [[0, 5.0, 8, 1.9], [0, 8.5, -19, 1.9], [-33, 7.5, -44, 1.9],
 
 mundo = {"limite": [-150, 150, -430, 150], "teto": 96, "agua": AGUA_Y, "area": [X0, Z0, X1 - X0, Z1 - Z0], "decolagem": [0, 5, 23, 0], "festival_decolagem": [0, 6, -238, 0],
          "casas": casas, "objetos": objetos, "arvores": arv, "longe": longe, "postes": postes, "bancos": bancos, "barcos": barcos, "varais": varais, "festival": FEST,
-         "gente": gente, "passeio": passeio, "capim": {"bloco": BL, "blocos": blocos}, "arcos": ARCOS}
+         "gente": gente, "passeio": passeio, "caminhos": caminhos, "capim": {"bloco": BL, "blocos": blocos}, "arcos": ARCOS}
 json.dump(mundo, open(f"{SAIDA}/mundo.json", "w"), separators=(",", ":"), default=float)
 print(f"  {len(casas)} casas, {len(arv)} plantas, {len(longe)} ao longe, {len(postes)} postes, {len(gente)} no show, {total} tufos em {len(blocos)} blocos", flush=True)
 

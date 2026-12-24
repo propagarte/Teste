@@ -1,6 +1,9 @@
 extends Node3D
 ## Junta tudo: carrega o mundo, troca de modo, liga câmera, clima, festival, HUD e qualidade gráfica.
 
+## Vistas desenhadas durante o carregamento: [posição, para onde olha].
+const AQUECE := [[Vector3(0, 6, 24), Vector3(0, 3, -20)], [Vector3(0, 1.8, -37), Vector3(0.6, 1.4, -41)], [Vector3(-20, 5, -125), Vector3(0, 0, -160)], [Vector3(0, 9, -285), Vector3(0, 8, -352)],
+	[Vector3(-24, 10, -376), Vector3(40, 10, -310)], [Vector3(1.5, 3.4, -343), Vector3(0, 2.6, -352)]]
 const LUGARES := [
 	{nome = "Rua da Varanda", p = Vector3(0, 5, 23), r = 0.0},
 	{nome = "Praça da Igreja", p = Vector3(24, 7, 3), r = -PI / 2},
@@ -106,10 +109,41 @@ func _ready() -> void:
 	mundo.atualiza(drone.global_position, 0.0, true)
 	get_viewport().disable_3d = false
 	# alguns quadros por trás da tela de abertura para o aparelho preparar os efeitos
-	for i in (6 if OS.has_feature("mobile") else 1):
+	if OS.has_feature("mobile"):
+		await _aquece()
+	else:
 		await get_tree().process_frame
 	tela.solta_carga()
 	pronto = true
+
+
+## Desenha uma vez, escondido e em baixa resolução, cada tipo de cena do jogo: assim nenhum efeito é preparado no meio do voo.
+func _aquece() -> void:
+	var cam := Camera3D.new()
+	cam.fov = 100.0
+	cam.far = camera.far
+	cam.attributes = camera.attributes
+	add_child(cam)
+	cam.make_current()
+	get_viewport().scaling_3d_scale = 0.4
+	for v in AQUECE:
+		cam.position = v[0]
+		cam.look_at(v[1])
+		clima.atualiza(v[0], true)
+		mundo.atualiza(v[0], 0.0, true)
+		mundo.lampadas(clima.lampada)
+		mundo.festival.aquece()
+		mundo.festival.atualiza(v[0], 0.016, clima.noite)
+		for i in 3:
+			await get_tree().process_frame
+	cam.queue_free()
+	camera.make_current()
+	clima.atualiza(camera.global_position, true)
+	mundo.atualiza(drone.global_position, 0.0, true)
+	mundo.lampadas(clima.lampada)
+	aplica_graficos(true)
+	for i in 2:
+		await get_tree().process_frame
 
 
 func _nova_corrida(lista: Array, oficial: bool) -> Corrida:
@@ -434,6 +468,7 @@ func aplica_graficos(tudo := false) -> void:
 		Engine.max_fps = Config.d.fps
 		clima.aplica_qualidade()
 		mundo.aplica_qualidade()
+		mundo.festival.aplica_qualidade()
 	if not Config.d.adaptavel:
 		_escala = Config.nivel().escala
 		get_viewport().scaling_3d_scale = _escala
@@ -448,9 +483,11 @@ func _adapta(dt: float) -> void:
 	_soma += RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
 	_n += 1
 	_t_adapta += dt
-	if _t_adapta < 0.5:
-		return
 	var gpu := _soma / _n
+	var cabe: float = 1000.0 / Config.d.fps * 0.82
+	# aperto forte não espera a média de meio segundo
+	if _t_adapta < 0.5 and not (_n >= 3 and _t_adapta > 0.1 and maxf(gpu, _t_adapta * 1000.0 / _n * 0.8 if gpu < 0.05 else 0.0) > cabe * 1.45):
+		return
 	var fps := _n / _t_adapta
 	_soma = 0.0
 	_n = 0
@@ -460,12 +497,12 @@ func _adapta(dt: float) -> void:
 	if not Config.d.adaptavel or get_tree().paused:
 		return
 	var alvo: float = Config.nivel().escala
-	var cabe: float = 1000.0 / Config.d.fps * 0.82
 	var pesado: bool = gpu > cabe if gpu > 0.05 else fps < Config.d.fps * 0.88
 	var leve: bool = gpu < cabe * 0.72 if gpu > 0.05 else fps > Config.d.fps * 0.97
 	var nova := _escala
 	if pesado:
-		nova = maxf(0.5, _escala - 0.05)
+		# o custo cai com a área: desce de uma vez para o tamanho que cabe
+		nova = clampf(_escala * sqrt(cabe / gpu) * 0.99 if gpu > 0.05 else _escala - 0.1, 0.5, _escala - 0.03) if _escala > 0.53 else 0.5
 		_estavel = 0.0
 	elif leve:
 		_estavel += 0.5

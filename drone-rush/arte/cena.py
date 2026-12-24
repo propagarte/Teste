@@ -4,7 +4,7 @@ import sys
 from comum import *
 from casas import arco, moldura, grade, vaso
 
-ALBEDO.update({"gente": .4, "bandeira": .5, "lona": .6, "barco": .4, "palco_piso": .06, "aluminio": .55, "caixa_som": .05, "led_cor": .5, "roda": .6, "agua_fonte": .2})
+ALBEDO.update({"bandeira": .5, "lona": .6, "barco": .4, "palco_piso": .06, "aluminio": .55, "caixa_som": .05, "led_cor": .5, "roda": .6, "agua_fonte": .2})
 
 
 def ponte():
@@ -311,6 +311,18 @@ def palco():
         t = [(0, 0), (1, 0), (1, 1), (0, 1)]
         m.face([(x0, y, z), (x1, y, z), (x1, y, z + h), (x0, y, z + h)], nome, t, [(0, 0), (4, 0), (4, 2), (0, 2)], m.carta(4, 2))
         m.caixa(x0 - .12, y + .01, z - .12, x1 + .12, y + .30, z + h + .12, "caixa_som", col=True)
+        nx, nz = int(round((x1 - x0) / 1.1)), int(round(h / 1.1))
+        for i in range(nx + 1):  # gabinetes de LED vistos por trás: quadros, travessas e cabos
+            x = x0 + (x1 - x0) * i / nx
+            m.caixa(x - .035, y + .30, z, x + .035, y + .37, z + h, "aluminio", "zZ", mini=True)
+        for j in range(nz + 1):
+            zz = z + h * j / nz
+            m.caixa(x0, y + .30, zz - .03, x1, y + .35, zz + .03, "aluminio", mini=True)
+        for i in range(nx):
+            for j in range(nz):
+                xm, zm = x0 + (x1 - x0) * (i + .5) / nx, z + h * (j + .5) / nz
+                m.caixa(xm - .20, y + .30, zm - .15, xm + .20, y + .36, zm + .15, "courvin", mini=True)
+                m.caixa(xm + .10, y + .36, zm - .10, xm + .13, y + .364, zm - .07, "led_botao", mini=True)
     tela(-11, 11, P / 2 - 1.2, z0 + 1.0, 9.0)
     for s in (-1, 1):
         a, b = sorted((s * (W / 2 + 2.0), s * (W / 2 + 9.5)))
@@ -330,38 +342,27 @@ def palco():
     # praticável da bateria, amplificadores e monitores
     m.caixa(-2.0, 2.0, z0, 2.0, 5.0, z0 + .7, "palco_piso", "z", col=True)
     m.caixa(-2.0, 1.97, z0 + .5, 2.0, 2.0, z0 + .58, "led_cor", "Y")
-    for x in (-7.5, -5.9, 5.9, 7.5):
-        m.caixa(x - .4, 3.4, z0, x + .4, 3.95, z0 + 1.25, "caixa_som", "z")
-        m.caixa(x - .36, 3.385, z0 + .08, x + .36, 3.4, z0 + .85, "ferro", "Y", mini=True)
-    for x in (-6, -2.5, 2.5, 6):
-        with m.em(x, -P / 2 + 1.0, z0, rx=28):
-            m.caixa(-.35, -.25, 0, .35, .25, .34, "caixa_som")
-    # bateria
-    with m.em(0, 3.6, z0 + .7):
-        with m.em(0, -.35, .36, rx=90):
-            m.torno([(0, 0), (.33, 0), (.35, .02), (.35, .42), (.33, .44), (0, .44)], "drone_cor", 26, (0, 0, -.2))
-        for x, y, z, r in ((-.32, -.32, .74, .17), (.30, -.32, .74, .17), (-.62, .1, .55, .19), (.70, .05, .42, .23)):
-            m.torno([(0, 0), (r, 0), (r, .24), (0, .24)], "drone_cor", 20, (x, y, z - .12))
-        for x, y, z in ((-.75, -.35, 1.15), (.78, -.35, 1.2), (-.95, .1, .95), (.35, -.55, 1.3)):
-            m.torno([(0, .02), (.06, .015), (.24, 0)], "dourado", 24, (x, y, z))
-            m.torno([(0, .015), (.24, -.002)], "dourado", 24, (x, y, z))
-            m.tubo((x, y, 0), (x, y, z), .012, .012, "metal", 5, mini=True)
-    # teclado e pedestais
-    with m.em(4.4, .6, z0):
-        m.caixa(-.7, -.2, .92, .7, .2, 1.02, "caixa_som")
-        m.caixa(-.66, -.12, 1.02, .66, .12, 1.03, "branco", "z")
-        for s in (-1, 1):
-            m.tubo((s * .5, 0, 0), (-s * .5, 0, .92), .02, .02, "ferro", 5, mini=True)
-    for x, y in ((0, -4.6), (-4.6, -3.6), (4.4, -.05)):
-        m.tubo((x, y, z0), (x, y, z0 + 1.5), .012, .012, "metal", 6, mini=True)
-        m.torno([(.15, 0), (.14, .02), (0, .03)], "ferro", 14, (x, y, z0))
-        m.tubo((x, y, z0 + 1.48), (x, y + .12, z0 + 1.56), .022, .030, "ferro", 8, True, mini=True)
+    # atrás do telão: cases de transporte, rack de luz e escada
+    for k, (x, y, w, d, h) in enumerate(((-9.0, 6.6, 1.2, .6, .9), (-7.6, 6.7, .8, .6, 1.3), (-6.4, 6.6, 1.2, .6, .6), (7.2, 6.6, 1.2, .6, .9), (8.8, 6.7, 1.0, .6, 1.25), (4.6, 6.75, 1.4, .5, .55))):
+        m.caixa(x - w / 2, y - d / 2, z0 + .10, x + w / 2, y + d / 2, z0 + .10 + h, "courvin", "z", col=True)
+        for a in (-w / 2, w / 2):
+            for b in (-d / 2, d / 2):
+                m.caixa(x + a - .02, y + b - .02, z0 + .10, x + a + .02, y + b + .02, z0 + .10 + h + .012, "aluminio", "zZ", mini=True)
+        for zz in (.10, .10 + h):
+            m.caixa(x - w / 2 - .012, y + d / 2, z0 + zz - .02, x + w / 2 + .012, y + d / 2 + .014, z0 + zz + .02, "aluminio", mini=True)
+    for i in range(7):
+        m.caixa(-1.0, P / 2 + .30 * i, 0, 1.0, P / 2 + .30 * (i + 1), z0 * (7 - i) / 7.5, "palco_piso", "z", col=True)
     # grades de contenção
     for x in np.arange(-20, 20.1, 2.0):
         if abs(x) > 4.0:
             grade(m, x - 1, x + 1, -P / 2 - 3.6, 0, 1.15, .22)
     m.pontos["refletores"] = ref
-    m.pontos["artistas"] = [godot(p) for p in ((0, -5.0, z0), (-4.6, -4.0, z0), (6.6, -1.2, z0), (4.4, 1.2, z0), (0, 4.4, z0 + .7), (-7.0, .4, z0))]
+    # x, y, z e giro no Godot (z cresce para a plateia)
+    m.pontos["artistas"] = {"voz": [0, z0, 5.3, 0], "guitarra": [-4.3, z0, 4.0, .16], "baixo": [4.3, z0, 3.8, -.16], "teclado": [-7.0, z0, .2, .42], "bateria": [0, z0 + .7, -4.49, 0]}
+    e = [["bateria", 0, z0 + .7, -4.35, 0], ["teclado", -7.0, z0, .2, .42], ["pedaleira", -4.1, z0, 5.0, .16 + math.pi], ["pedaleira", 4.1, z0, 4.8, math.pi - .16], ["pedestal", -6.45, z0, 1.0, .42]]
+    e += [["amplificador", x, z0, -3.2, g] for x, g in ((-4.9, .14), (-4.0, .06), (4.0, -.06), (4.9, -.14), (5.8, -.2))]
+    e += [["retorno", x, z0, 6.55, g] for x, g in ((-5.0, .1), (-3.9, -.1), (-.8, .2), (.8, -.2), (3.7, .1), (4.8, -.1))]
+    m.pontos["equipamento"] = e
     m.pontos["laterais"] = [godot((s * (W / 2 + .4), -P / 2 + .4, z)) for s in (-1, 1) for z in (4.5, 8.0, 11.5)]
     m.pontos["piso"] = [godot((x, -P / 2 + .5, z0 + .15)) for x in np.linspace(-13, 13, 9)]
     m.vaos.append({"c": godot((0, -P / 2, 7.5)), "n": [0, 0, 1], "w": 28, "h": 11})
@@ -499,89 +500,11 @@ def torre_delay():
 
 # ------------------------------------------------------------------ gente
 
-PELE = [(.56, .36, .25), (.38, .22, .14), (.68, .47, .35), (.24, .135, .085)]
 
 
-def pessoa(nome, pose, k):
-    """Figura de ~1,72 m. Cor por vértice; alfa 0 marca a roupa tingida por instância."""
-    m = Malha(nome)
-    m.carta(1, 1)
-    pele = PELE[k % 4]
-    calca = [(.05, .07, .13), (.03, .03, .035), (.16, .13, .10), (.09, .12, .19)][k % 4]
-    cab = [(.03, .02, .015), (.05, .03, .02), (.10, .06, .03), (.02, .02, .02)][k % 4]
-    cor = lambda c, a=1: setattr(m, "tinta", (*c, a))
-
-    def capsula(p, q, r0, r1, s=7):
-        m.tubo(p, q, r0, r1, "gente", s, mini=True)
-        for c, r in ((p, r0), (q, r1)):
-            m.torno([(0, -r), (r * .75, -r * .66), (r, 0), (r * .75, r * .66), (0, r)], "gente", s, c)
-    # pernas
-    for s in (-1, 1):
-        a = .06 if pose in ("salto", "danca") else 0
-        cor(calca)
-        capsula((s * .085, 0, .88), (s * (.10 + a * .5), -.02 - a, .48), .082, .058)
-        capsula((s * (.10 + a * .5), -.02 - a, .48), (s * (.105 + a), .03, .10), .056, .040)
-        cor((.75, .75, .75) if k % 2 else (.06, .05, .05))
-        m.bloco(s * (.107 + a), -.035, .045, .085, .25, .085, "gente", 3.2, 8)
-    # tronco
-    cor((1, 1, 1), 0)
-    P = []
-    for z, w, d in ((.84, .30, .20), (.92, .33, .215), (1.06, .29, .195), (1.22, .35, .22), (1.36, .385, .215), (1.44, .30, .17), (1.485, .13, .12)):
-        P.append([(w / 2 * math.cos(2 * math.pi * j / 10), d / 2 * math.sin(2 * math.pi * j / 10), z) for j in range(10)])
-    m.malha_grade(P, "gente", fecha=True)
-    # cabeça
-    cor(pele)
-    capsula((0, 0, 1.45), (0, -.005, 1.53), .052, .050)
-    with m.em(0, -.01, 1.635):
-        m.torno([(0, -.125), (.052, -.105), (.076, -.04), (.080, .02), (.070, .075), (0, .115)], "gente", 10)
-        m.bloco(0, -.083, -.018, .026, .035, .040, "gente", 2.5, 6)
-        cor(cab)
-        with m.em(0, .014, .012, rx=-14):
-            m.torno([(.086, -.015), (.092, .035), (.076, .090), (.04, .118), (0, .126)], "gente", 10)
-        if k % 2:
-            m.bloco(0, .062, -.06, .155, .075, .24, "gente", 3, 8)
-    # braços
-    for s in (-1, 1):
-        o = (s * .195, 0, 1.395)
-        if pose == "maos_alto":
-            c, h = (s * .30, -.05, 1.63), (s * .24, -.10, 1.90)
-        elif pose == "salto":
-            c, h = ((s * .33, -.10, 1.56), (s * .30, -.18, 1.84)) if s > 0 else ((s * .30, -.10, 1.18), (s * .24, -.30, 1.30))
-        elif pose == "celular":
-            c, h = (s * .23, -.17, 1.27), (s * .05, -.36, 1.52)
-        elif pose == "danca":
-            c, h = (s * .34, -.08, 1.24), (s * .30, -.28, 1.42)
-        elif pose == "guitarra":
-            c, h = ((s * .30, -.02, 1.16), (s * .10, -.24, 1.06)) if s > 0 else ((s * .33, -.12, 1.20), (s * .46, -.30, 1.22))
-        else:
-            c, h = (s * .235, .02, 1.14), (s * .235, -.06, .88)
-        cor((1, 1, 1), 0)
-        meio = tuple(Vector(o).lerp(Vector(c), .55))
-        capsula(o, meio, .058, .050, 6)
-        cor(pele)
-        capsula(meio, c, .042, .036, 6)
-        capsula(c, h, .036, .026, 6)
-        m.bloco(*h, .052, .05, .085, "gente", 2.5, 6)
-    if pose == "celular":
-        cor((.02, .02, .02))
-        m.caixa(-.040, -.395, 1.50, .040, -.387, 1.65, "gente")
-        cor((.55, .75, 1.0))
-        m.quad((.036, -.386, 1.505), (-.036, -.386, 1.505), (-.036, -.386, 1.645), (.036, -.386, 1.645), "tela_celular")
-    if pose == "guitarra":
-        cor((.55, .06, .03))
-        with m.em(.06, -.17, 1.05, ry=18):
-            m.bloco(0, 0, 0, .34, .055, .30, "gente", 2.6, 12)
-            cor((.18, .09, .05))
-            m.caixa(-.72, -.035, -.022, -.14, -.012, .022, "gente")
-            m.caixa(-.86, -.035, -.045, -.72, -.012, .045, "gente")
-    return m
-
-
-GENTE = {f"gente_{p}": (lambda p=p, i=i: pessoa(f"gente_{p}", p, i)) for i, p in enumerate(["maos_alto", "salto", "celular", "danca", "parado", "guitarra"])}
 PECAS = {"ponte": (ponte, 1024), "poste": (poste, 0), "poste_curto": (lambda: poste(True), 0), "banco": (banco, 0), "chafariz": (chafariz, 256), "coreto": (coreto, 512),
          "barco": (barco, 0), "barco_cabine": (lambda: barco("barco_cabine", 7.8, 2.3, True), 0), "bandeirinhas": (cordao, 0), "palco": (palco, 0), "roda_gigante": (roda_gigante, 0),
-         "roda_base": (roda_base, 0), "gondola": (gondola, 0), "barraca": (barraca, 512), "portal": (portal, 0), "refletor": (refletor, 0), "torre_som": (torre_delay, 0),
-         **{k: (v, 0) for k, v in GENTE.items()}}
+         "roda_base": (roda_base, 0), "gondola": (gondola, 0), "barraca": (barraca, 512), "portal": (portal, 0), "refletor": (refletor, 0), "torre_som": (torre_delay, 0)}
 
 if __name__ == "__main__":
     arg = sys.argv[1:]
@@ -601,9 +524,4 @@ if __name__ == "__main__":
             d = ob.dimensions
             r = max(d) * .5
             c = (0, 0, (max(v[2] for v in m.v) + min(v[2] for v in m.v)) / 2)
-            for mt in bpy.data.materials:
-                if mt.name == "gente":
-                    a = mt.node_tree.nodes.new("ShaderNodeVertexColor")
-                    a.layer_name = "Cor"
-                    mt.node_tree.links.new(a.outputs[0], mt.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
             previa(None, f"{pv}/{n}.png", (c[0] + r * 1.7, c[1] - r * 2.6, c[2] + r * .8), c, res=(640, 460), amostras=12, lente=36, chao=False)

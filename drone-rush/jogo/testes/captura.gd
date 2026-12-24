@@ -19,6 +19,16 @@ const CENAS := {
 	"portal": {p = Vector3(0, 5, -190), r = 0.0, fpv = false, inc = 4.0},
 	"festival": {p = Vector3(0, 9, -285), r = 0.0, fpv = false, inc = 2.0, fogos = true},
 	"palco": {p = Vector3(-14, 6.5, -318), r = -0.45, fpv = false, inc = 6.0},
+	"banda": {livre = Vector3(-3.2, 3.6, -337.5), alvo = Vector3(0.2, 2.7, -349), p = Vector3(-20, 14, -330), r = 0.0, fpv = false},
+	"bateria": {livre = Vector3(2.4, 4.5, -355.2), alvo = Vector3(0, 3.35, -356.6), p = Vector3(-20, 14, -330), r = 0.0, fpv = false},
+	"guitarra": {livre = Vector3(-4.9, 3.0, -345.6), alvo = Vector3(-4.3, 2.75, -348), p = Vector3(-20, 14, -330), r = 0.0, fpv = false},
+	"baixo": {livre = Vector3(4.9, 3.0, -345.8), alvo = Vector3(4.3, 2.75, -348.2), p = Vector3(-20, 14, -330), r = 0.0, fpv = false},
+	"teclado": {livre = Vector3(-8.6, 3.9, -350.0), alvo = Vector3(-7.0, 2.75, -351.8), p = Vector3(-20, 14, -330), r = 0.0, fpv = false},
+	"voz": {livre = Vector3(0.7, 3.2, -345.1), alvo = Vector3(0, 2.95, -346.7), p = Vector3(-20, 14, -330), r = 0.0, fpv = false},
+	"publico": {livre = Vector3(-2.5, 3.6, -340.8), alvo = Vector3(1.5, 1.2, -331), p = Vector3(-20, 14, -330), r = 0.0, fpv = false},
+	"plateia": {p = Vector3(3, 3.4, -314), r = 0.05, fpv = false, inc = 3.0},
+	"atras": {p = Vector3(-22, 9, -374), r = -2.2, fpv = false, inc = 4.0, fogos = true},
+	"gente_praca": {livre = Vector3(-6, 2.4, 12), alvo = Vector3(2, 1.0, 0), p = Vector3(0, 30, 40), r = 0.0, fpv = false},
 	"roda": {p = Vector3(34, 14, -262), r = -0.7, fpv = false, inc = 3.0, fogos = true},
 	"manha": {p = Vector3(-6, 7, 14), r = 0.1, fpv = true, inc = -3.0, luz = 3},
 	"noite": {p = Vector3(1.0, 3.6, 2), r = 0.1, fpv = false, luz = 2},
@@ -48,11 +58,13 @@ func _ready() -> void:
 	add_child(j)
 	var t0 := Time.get_ticks_msec()
 	var et := ""
+	get_viewport().disable_3d = true # o aquecimento da carga não interessa às imagens
 	while not j.pronto:
 		await get_tree().process_frame
 		if j.tela._carga.text != et:
 			et = j.tela._carga.text
 			print("%6.1f s  %s" % [(Time.get_ticks_msec() - t0) / 1000.0, et])
+	get_viewport().disable_3d = false
 	j.clima.amb.sky.process_mode = Sky.PROCESS_MODE_QUALITY # com poucos quadros, o reflexo do céu precisa sair de uma vez
 	print("carregou em %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	for n: String in quais:
@@ -93,6 +105,7 @@ func _ready() -> void:
 				j.camera.global_position = c.livre
 				j.camera.look_at(c.alvo)
 				j.camera.fov = 45.0
+				j.camera.atr.dof_blur_far_enabled = false
 			get_viewport().disable_3d = true
 			for i in (3 if c.has("vel") else 10):
 				await get_tree().process_frame
@@ -100,7 +113,8 @@ func _ready() -> void:
 			await get_tree().process_frame
 			if c.get("fogos", false):
 				j.mundo.festival.solta_fogos(6)
-				for i in 5: # com --fixed-fps 3, cerca de 1,6 s de queima
+				for i in 5: # com --fixed-fps 3, cerca de 1,6 s de queima (sem desenhar o mundo)
+					get_viewport().disable_3d = i < 4
 					await get_tree().process_frame
 			if c.has("painel"):
 				j.pausa(true, c.painel)

@@ -14,9 +14,15 @@ var _roda: Node3D
 var _gondolas: Array[MeshInstance3D] = []
 var _raio := 13.0
 var _spots: Array[SpotLight3D] = []
+var _frente: Array[SpotLight3D] = []
 var _omni: OmniLight3D
 var _fogos: Array[GPUParticles3D] = []
-var _clarao: OmniLight3D
+var _clarao := 0.0
+var _clarao_p := Vector3(0, 60, -380)
+var banda: Banda
+var _publico: Multidao
+var _passeio: Multidao
+var _andantes: Andantes
 var _t_fogos := 6.0
 var _palco := Vector3.ZERO
 var _tempo_livre := 0.0
@@ -27,7 +33,7 @@ func monta(d: Dictionary) -> void:
 	var f: Dictionary = d.festival
 	_palco = Mundo.v3(f.palco)
 	var t := Mundo.giro(0, _palco)
-	mundo.poe("palco", t, Color.WHITE, Color(0.75, 0.05, 0.08))
+	mundo.poe("palco", t, Color.WHITE, Color(0.75, 0.05, 0.08)).layers = 3
 	mundo.poe("portal", Mundo.giro(0, Mundo.v3(f.portal)))
 	for z in [0.56, -0.56]:
 		var l := Label3D.new()
@@ -112,12 +118,29 @@ func _monta_luzes(t: Transform3D) -> void:
 			b.mesh = fino if grupo == "laterais" else cone
 			b.position.z = -0.24
 			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if grupo == "refletores" and i >= 18:  # a última fileira só ilumina: seus feixes ficavam escondidos no fundo do palco
+				b.queue_free()
+				i += 1
+				continue
 			n.add_child(b)
 			_feixes.append({no = n, feixe = b, grupo = grupo, i = i, x = float(p[0])})
 			i += 1
 	# luzes reais: banho do palco e varredura do público
+	for k in 3: # luz branca de frente, só na banda e no palco: o rosto e o instrumento aparecem
+		var s := SpotLight3D.new()
+		s.position = t * Vector3([-9.0, 9.0, 0.0][k], [9.5, 9.5, 13.0][k], [18.0, 18.0, -6.5][k])
+		s.spot_range = 34.0
+		s.spot_angle = 26.0 if k < 2 else 48.0
+		s.spot_angle_attenuation = 0.7
+		s.light_color = Color(1.0, 0.90, 0.78) if k < 2 else Color(0.62, 0.72, 1.0)
+		s.light_specular = 0.7
+		s.light_cull_mask = 2
+		add_child(s)
+		s.look_at(t * Vector3([1.5, -1.5, 0.0][k], 2.4, [1.0, 1.0, 1.5][k]), Vector3.UP)
+		_frente.append(s)
 	for k in 5:
 		var s := SpotLight3D.new()
+		s.light_cull_mask = 1 if k > 2 else 2
 		s.position = t * Vector3([-11.0, 0.0, 11.0, -13.0, 13.0][k], 13.2, 7.0)
 		s.spot_range = 62.0 if k > 2 else 24.0
 		s.spot_angle = 24.0 if k > 2 else 38.0
@@ -133,43 +156,32 @@ func _monta_luzes(t: Transform3D) -> void:
 
 
 func _monta_gente(d: Dictionary, t: Transform3D) -> void:
-	var poses := ["gente_maos_alto", "gente_salto", "gente_celular", "gente_danca", "gente_parado"]
-	var tons := [Color(0.62, 0.08, 0.10), Color(0.08, 0.18, 0.42), Color(0.85, 0.83, 0.78), Color(0.06, 0.06, 0.07), Color(0.80, 0.48, 0.08), Color(0.10, 0.36, 0.26), Color(0.48, 0.12, 0.36), Color(0.30, 0.45, 0.60)]
-	var gr := {}
-	var i := 0
-	for g in d.gente:
-		var ch := "%d|%d" % [g[0], floori(g[2] / 14.0)]
-		if not gr.has(ch):
-			gr[ch] = [[], []]
-		gr[ch][0].append(Transform3D(Basis(Vector3.UP, g[3]).scaled(Vector3.ONE * g[4]), Vector3(g[1], 0.0, g[2])))
-		var c: Color = tons[(i * 7 + int(g[1] * 3.0)) % 8]
-		c.a = fposmod(i * 0.618, 1.0)
-		gr[ch][1].append(c)
-		i += 1
-	for ch in gr:
-		var m := mundo.multi(mundo.peca(poses[int(ch.get_slice("|", 0))]).malha, gr[ch][0], gr[ch][1])
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.lod_bias = 0.6
-	var calmo: ShaderMaterial = Materiais.pega("gente").duplicate()
-	calmo.set_shader_parameter("animacao", 0.10)
-	var pg := {}
-	for g in d.passeio:
-		if not pg.has(g[0]):
-			pg[g[0]] = [[], []]
-		pg[g[0]][0].append(Transform3D(Basis(Vector3.UP, g[3]).scaled(Vector3.ONE * g[4]), Vector3(g[1], 0.0, g[2])))
-		var c: Color = tons[(i * 5) % 8]
-		c.a = fposmod(i * 0.618, 1.0)
-		pg[g[0]][1].append(c)
-		i += 1
-	for k in pg:
-		var m := mundo.multi(mundo.peca(poses[int(k)]).malha, pg[k][0], pg[k][1])
-		m.material_override = calmo
-	# banda
-	var art: Array = mundo.peca("palco").dados.pontos.artistas
-	var quem := ["gente_celular", "gente_guitarra", "gente_guitarra", "gente_danca", "gente_danca", "gente_guitarra"]
-	for k in art.size():
-		var tr := t * Transform3D(Basis(Vector3.UP, 0.0), Mundo.v3(art[k]))
-		mundo.multi(mundo.peca(quem[k]).malha, [tr], [Color([0.9, 0.05, 0.05, 0.85, 0.1, 0.5][k], [0.75, 0.05, 0.3, 0.1, 0.1, 0.05][k], [0.2, 0.07, 0.5, 0.1, 0.12, 0.45][k], k * 0.17)])
+	_publico = _multidao(d.gente, 5)
+	_passeio = _multidao(d.passeio, 9, true)
+	_andantes = Andantes.new()
+	add_child(_andantes)
+	_andantes.monta(d.caminhos, 3)
+	banda = Banda.new()
+	add_child(banda)
+	var pt: Dictionary = mundo.peca("palco").dados.pontos
+	banda.monta(mundo, t, pt.artistas)
+	for e in pt.equipamento:
+		mundo.poe("inst_" + e[0], t * Transform3D(Basis(Vector3.UP, e[4]), Vector3(e[1], e[2], e[3]))).layers = 3
+
+
+func _multidao(lista: Array, semente: int, sombra := false) -> Multidao:
+	var r := RandomNumberGenerator.new()
+	r.seed = semente
+	var l := []
+	for g in lista:
+		var a := int(g[0])
+		# pulo, palmas e punho seguem a batida; os outros movimentos ficam soltos
+		var f := (r.randi() % 4) * 0.25 + r.randf_range(0.0, 0.035) if a <= Pessoa.PUNHO else r.randf()
+		l.append({t = Pessoa.PUBLICO[r.randi() % 10], x = Transform3D(Basis(Vector3.UP, g[3]).scaled(Vector3.ONE * g[4]), Vector3(g[1], 0.0, g[2])), a = a, f = f})
+	var m := Multidao.new()
+	add_child(m)
+	m.monta(l, semente, sombra)
+	return m
 
 
 func _monta_fogos() -> void:
@@ -213,10 +225,16 @@ func _monta_fogos() -> void:
 		p.process_material = pm
 		add_child(p)
 		_fogos.append(p)
-	_clarao = OmniLight3D.new()
-	_clarao.omni_range = 130.0
-	_clarao.light_energy = 0.0
-	add_child(_clarao)
+
+
+## Queima muda, só para o aparelho preparar o desenho das faíscas durante o carregamento.
+func aquece() -> void:
+	for p in _fogos:
+		p.position = _palco + Vector3(randf_range(-30, 30), 40, -30)
+		p.restart()
+		p.emitting = true
+	_clarao = 1.0
+	_t_fogos = 8.0
 
 
 ## Dispara uma queima; usada também nas capturas.
@@ -234,9 +252,9 @@ func solta_fogos(n := 3) -> void:
 		get_tree().create_timer(i * randf_range(0.18, 0.5)).timeout.connect(func():
 			p.restart()
 			p.emitting = true
-			_clarao.position = p.position
-			_clarao.light_color = c
-			_clarao.light_energy = 7.0
+			_clarao = 2.2
+			_clarao_p = p.position
+			RenderingServer.global_shader_parameter_set("g_clarao_cor", Vector4(c.r, c.g, c.b, 1.0))
 			var a := AudioStreamPlayer3D.new()
 			a.stream = Sons.fluxo("fogos")
 			a.unit_size = 40.0
@@ -246,6 +264,11 @@ func solta_fogos(n := 3) -> void:
 			p.add_child(a)
 			a.play()
 			a.finished.connect(a.queue_free))
+
+
+func aplica_qualidade() -> void:
+	for m in [_publico, _passeio]:
+		m.qualidade(Config.d.qualidade)
 
 
 func atualiza(cam: Vector3, dt: float, noite: float) -> void:
@@ -267,9 +290,16 @@ func atualiza(cam: Vector3, dt: float, noite: float) -> void:
 		var a := ang + TAU * i / _gondolas.size()
 		_gondolas[i].position = _roda.position + Vector3(cos(a) * _raio, sin(a) * _raio, 0.0)
 		_gondolas[i].rotation.z = sin(batida * 0.35 + i) * 0.05
-	_clarao.light_energy = maxf(0.0, _clarao.light_energy - dt * 9.0)
+	_clarao = maxf(0.0, _clarao - dt * 2.8)
+	RenderingServer.global_shader_parameter_set("g_clarao", Vector4(_clarao_p.x, _clarao_p.y, _clarao_p.z, _clarao))
+	_passeio.atualiza(cam)
+	_andantes.atualiza(cam, dt, BPM / 240.0)
+	_publico.visible = perto
+	banda.visible = perto
 	if not perto:
 		return
+	_publico.atualiza(cam)
+	banda.atualiza(cam, batida)
 	var parte := int(batida / 32.0) % 4
 	var pulso := exp(-fposmod(batida, 1.0) * 3.0)
 	var forca := lerpf(0.25, 1.0, noite)
@@ -304,8 +334,10 @@ func atualiza(cam: Vector3, dt: float, noite: float) -> void:
 		s.light_energy = (7.0 if k < 3 else 16.0) * forca * (0.65 + 0.35 * pulso)
 		var alvo := _palco + (Vector3(s.position.x * 0.5, 2.0, -1.0) if k < 3 else Vector3(sin(batida * 0.2 + k * 2.0) * 22.0, 1.0, 34.0 + 12.0 * cos(batida * 0.15 + k)))
 		s.look_at(alvo, Vector3.UP)
-	_omni.light_color = CORES[int(batida / 16.0) % 5].lerp(Color(1.0, 0.75, 0.6), 0.45)
-	_omni.light_energy = (1.6 + 0.9 * pulso) * forca
+	for k in 3:
+		_frente[k].light_energy = (19.0 if k < 2 else 14.0) * forca
+	_omni.light_color = CORES[int(batida / 16.0) % 5].lerp(Color(1.0, 0.78, 0.66), 0.72)
+	_omni.light_energy = (2.4 + 1.1 * pulso) * forca
 	_t_fogos -= dt
 	if _t_fogos <= 0.0 and noite > 0.6:
 		_t_fogos = randf_range(9.0, 17.0)

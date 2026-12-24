@@ -1,6 +1,7 @@
 // Terreno: cinco camadas em array de texturas, misturadas pela altura (a grama nasce nas juntas das pedras).
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
+#include "res://shaders/clarao.gdshaderinc"
 
 global uniform float g_lampada;
 uniform sampler2DArray t_cor : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -12,11 +13,13 @@ uniform sampler2D t_ruido : filter_linear_mipmap, repeat_enable;
 uniform vec4 area = vec4(-160.0, -480.0, 320.0, 640.0);
 uniform float agua = -1.7;
 varying vec3 mundo;
+varying vec3 raio;
 
-const float METROS[5] = {3.0, 2.8, 3.0, 3.0, 3.0};
+const float METROS[5] = {2.2, 2.2, 1.8, 1.5, 1.7};
 
 void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	raio = clarao(mundo, NORMAL);
 	TANGENT = vec3(1.0, 0.0, 0.0);
 	BINORMAL = vec3(0.0, 0.0, 1.0);
 }
@@ -33,8 +36,8 @@ void fragment() {
 		if (w[i] > w[a]) { b = a; a = i; } else if (w[i] > w[b]) { b = i; }
 	}
 	vec2 xz = mundo.xz;
-	vec2 gx = dFdx(xz) / 3.0; // derivadas contínuas: a troca de camada não pode mudar o mip
-	vec2 gy = dFdy(xz) / 3.0;
+	vec2 gx = dFdx(xz) / 2.0; // derivadas contínuas: a troca de camada não pode mudar o mip
+	vec2 gy = dFdy(xz) / 2.0;
 	vec3 r = texture(t_ruido, xz * 0.021).rgb;
 	vec3 ua = vec3(xz / METROS[a], float(a));
 	vec3 oa = textureGrad(t_orm, ua, gx, gy).rgb;
@@ -65,5 +68,5 @@ void fragment() {
 	SPECULAR = 0.42;
 	AO = oa.r * l.r;
 	AO_LIGHT_AFFECT = 0.1;
-	EMISSION = c * l.g * vec3(1.0, 0.60, 0.27) * 1.7 * g_lampada;
+	EMISSION = c * l.g * vec3(1.0, 0.60, 0.27) * 1.7 * g_lampada + c * raio * l.r;
 }
