@@ -12,7 +12,7 @@ var total := 0
 var _cel := {}  # Vector2i -> {c: centro, n: nível, d: {tipo: PackedFloat32Array}}
 var _mm := []   # nível -> tipo -> MultiMesh
 var _antes := Transform3D(Basis(), Vector3.INF)
-var _raios := [6.5, 24.0]
+var _raios := [4.8, 22.0]
 
 
 ## pessoas: [{t: tipo, x: Transform3D, a: animação, f: fase}] ; cores são sorteadas aqui.
@@ -129,6 +129,6 @@ func atualiza(cam: Vector3, forca := false) -> void:
 
 ## Quanto mais leve o modo gráfico, mais cedo as pessoas simplificam.
 func qualidade(nivel: int) -> void:
-	_raios = [[3.0, 12.0], [4.5, 17.0], [6.5, 23.0], [9.0, 32.0]][nivel]
+	_raios = [[3.0, 12.0], [4.0, 16.0], [5.2, 22.0], [8.0, 30.0]][nivel]
 	if _antes.origin != Vector3.INF:
 		atualiza(_antes.origin, true)

@@ -28,7 +28,7 @@ A V5 imitava um diorama em pixels. Esta versão usa materiais realistas: reboco,
 
 | Seu pedido | O que foi feito |
 |---|---|
-| Queda para 19 quadros atrás do palco | As partes caras dessa vista (feixes de luz, público, sombras e o que fica escondido atrás do palco) foram refeitas para pesar menos. Falta confirmar no seu aparelho |
+| Queda para 19 quadros atrás do palco | As partes caras dessa vista (feixes de luz, público, sombras e as casas da Vila ao fundo) foram refeitas para pesar menos. Falta confirmar no seu aparelho |
 | Público de costas | Todo o público olha para o palco, com braços erguidos, palmas e celulares na mão |
 | Pessoas e instrumentos mais reais | Pessoas com corpo, rosto, cabelo e roupa de verdade, e guitarra, baixo, bateria, teclado e microfones modelados peça por peça |
 | Materiais fotografados | Aplicados na Vila, no Festival e no Distrito Neon |

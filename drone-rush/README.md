@@ -87,8 +87,10 @@ python ferramentas/importa.py   # prepara tudo para o Godot
 godot --path jogo --rendering-method mobile res://testes/reflexos.tscn -- pasta 0 1
 python arte/neon_reflexos.py pasta
 
-# testes de voo, colisão, travessias, corrida e treinamento
+# testes de voo, colisão, travessias, corrida e treinamento; depois, os do Distrito Neon
 godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn
+godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn -- neon
+godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn -- neon_corrida
 
 # imagens de conferência
 godot --path jogo --rendering-method mobile res://testes/captura.tscn -- pasta rua festival
@@ -101,10 +103,10 @@ O APK usa a chave de teste `ferramentas/teste.keystore` (senha pública "android
 
 ## O que foi testado e o que não foi
 
-- Voo, freio, colisões, limites, travessias, corrida, treinamento, a rota Vila › casa da varanda › ponte › Festival e o toque com vários dedos passam em 39 verificações automáticas no motor do jogo.
-- O pacote de dados exportado para o Android foi aberto fora do projeto, em Linux, e chega ao menu sem arquivos faltando.
+- 63 verificações automáticas passam no motor do jogo: voo, freio, colisões, limites, travessias, as duas corridas, treinamento, toque com vários dedos, o voo da Vila ao Festival e do Festival ao Distrito Neon, o monotrilho e o trânsito sem batidas.
+- O conteúdo do APK foi aberto fora do projeto, em Linux, e carrega até o fim sem arquivos faltando.
 - As imagens foram geradas pelo mesmo renderizador usado no Android, rodando em computador e sem placa de vídeo.
-- **O APK ainda não rodou em um celular.** Fluidez, aquecimento, toque com dois polegares, controle Bluetooth e vibração precisam ser conferidos no S24 Ultra.
+- A versão 0.6 rodou no S24 Ultra. **A 0.7 ainda não rodou em um celular.** Falta medir nele a fluidez atrás do palco, na avenida e no mercado do Distrito Neon, além de aquecimento e controle Bluetooth.
 
 ## Licenças
 

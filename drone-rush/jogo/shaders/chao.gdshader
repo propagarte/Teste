@@ -63,7 +63,7 @@ void fragment() {
 	c = mix(c, vec3(0.03, 0.045, 0.035), smoothstep(agua, agua - 1.6, mundo.y));
 	ALBEDO = c;
 	NORMAL_MAP = n;
-	NORMAL_MAP_DEPTH = 1.15;
+	NORMAL_MAP_DEPTH = 0.85;
 	ROUGHNESS = mix(oa.g, 0.22, mol * 0.8);
 	SPECULAR = 0.42;
 	AO = oa.r * l.r;

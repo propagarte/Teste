@@ -12,7 +12,7 @@ N = 1024
 # nome no jogo: (foto, cor média desejada ou None, giro em quartos de volta, contraste, ganho da rugosidade)
 MATERIAIS = {
     "reboco": ("white_stucco_02", (216, 211, 201), 0, .85, 1.0),
-    "pedra_rua": ("cobblestone_floor_13", (104, 96, 82), 0, 1.0, .92),
+    "pedra_rua": ("cobblestone_floor_13", (136, 128, 116), 0, .9, .92),
     "laje_pedra": ("marble_01", (142, 132, 115), 0, 1.0, .95),
     "parede_pedra": ("stone_wall", (137, 126, 109), 0, 1.0, 1.0),
     "madeira": ("wood_floor_worn", (96, 60, 35), 1, .9, 1.0),
