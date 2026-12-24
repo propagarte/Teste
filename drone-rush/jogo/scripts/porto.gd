@@ -480,11 +480,12 @@ func _monta_farol() -> void:
 func atualiza(cam: Vector3, dt: float) -> void:
 	var dist := distancia(cam)
 	var noite: float = mundo.noite
-	_farol.visible = noite > 0.15 and dist < 500.0
+	var facho := smoothstep(0.35, 0.9, noite) * smoothstep(520.0, 160.0, dist)
+	_farol.visible = facho > 0.01
 	if _farol.visible:
 		_farol.rotation.y = fposmod(_farol.rotation.y + dt * 0.55, TAU)
 		for m in _feixe:
-			m.set_instance_shader_parameter("cor", Color(1.0, 0.90, 0.68, 1.7 * noite))
+			m.set_instance_shader_parameter("cor", Color(1.0, 0.90, 0.68, 1.7 * facho))
 	if dentro != (dist < (150.0 if dentro else 135.0)):
 		mostra(not dentro)
 	if not dentro:

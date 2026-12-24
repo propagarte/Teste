@@ -9,6 +9,9 @@ O plano completo, comparado item a item com o guia da V5, está em [docs/PLANO.m
 |---|---|
 | ![Avenida do Distrito Neon](docs/imagens/neon_avenida.jpg) | ![Pórtico do Distrito Neon](docs/imagens/neon.jpg) |
 | ![Galeria do Distrito Neon](docs/imagens/neon_galeria.jpg) | ![Mercado do Distrito Neon](docs/imagens/neon_mercado.jpg) |
+| ![Porto Azul visto do alto](docs/imagens/porto_alto.jpg) | ![Voo por dentro dos guindastes do Porto Azul](docs/imagens/porto_cais.jpg) |
+| ![Mercado do Peixe e barcos no Porto Azul](docs/imagens/porto_doca.jpg) | ![Praia e píer do Porto Azul](docs/imagens/porto_praia.jpg) |
+| ![Navio Estrela do Sul descarregando](docs/imagens/porto_navio.jpg) | ![Farol do Porto Azul à noite](docs/imagens/porto_farol.jpg) |
 | ![Maria-fumaça no viaduto do Vale dos Trilhos](docs/imagens/vale_fumaca.jpg) | ![Estação do Vale dos Trilhos](docs/imagens/vale.jpg) |
 | ![Battle Royale na Vila do Sol](docs/imagens/batalha.jpg) | ![Disputa de moedas no Vale](docs/imagens/moedas.jpg) |
 | ![Festival Aurora](docs/imagens/festival.jpg) | ![Banda no palco](docs/imagens/banda.jpg) |
@@ -23,17 +26,18 @@ O plano completo, comparado item a item com o guia da V5, está em [docs/PLANO.m
 
 O jogo não usa internet, câmera nem microfone. A única permissão é a de vibração.
 
-Quem já tem a versão 0.6 ou 0.7 instala a nova por cima: recordes e ajustes continuam.
+Quem já tem uma versão anterior instala a nova por cima: recordes e ajustes continuam.
 
 ## O que tem no jogo
 
-- **Quatro lugares sem interrupção de carga entre eles:** Vila do Sol, Festival Aurora, Distrito Neon e Vale dos Trilhos.
+- **Cinco lugares sem interrupção de carga entre eles:** Vila do Sol, Festival Aurora, Distrito Neon, Vale dos Trilhos e Porto Azul.
+- **Porto Azul:** mar aberto, navio cargueiro, guindastes que descarregam contêineres, carretas, rebocador, Mercado do Peixe, armazéns, praia, píer e um farol que acende à noite.
 - **Vale dos Trilhos:** estação de 1881, maria-fumaça que para na plataforma e atravessa o viaduto, oficina das locomotivas, túneis, córrego e mata de araucárias.
-- **Disputa de moedas:** 90 segundos contra sete pilotos virtuais, em qualquer das quatro regiões. Cada moeda volta depois de 7 segundos.
+- **Disputa de moedas:** 90 segundos contra sete pilotos virtuais, em qualquer das cinco regiões. Cada moeda volta depois de 7 segundos.
 - **Battle Royale:** oito drones num anel que encolhe, tiros de energia com mira assistida, cargas verdes de recuperação. Vence o último no ar.
 - **Cinco modelos no Hangar:** o Falcão, as naves Cometa e Vórtice e os drones de corrida Raio e Flecha, cada um em seis cores. Todos voam igual: a escolha é pelo visual.
-- **Três pistas de corrida** de 14 arcos, com recorde e fantasma separados.
-- **74 travessias** para encontrar: portas, arcos, pontes, a galeria, o átrio, as estações, o túnel velho e outras.
+- **Quatro pistas de corrida** de 14 arcos, com recorde e fantasma separados.
+- **85 travessias** para encontrar: portas, arcos, pontes, a galeria, o átrio, as estações, o túnel de contêineres, a passagem do navio, o farol e outras.
 
 ## Como jogar
 
@@ -88,6 +92,10 @@ python arte/mundo.py
 python arte/vale_placas.py
 python arte/vale.py             # estação, trem, viaduto, oficina
 python arte/vale_mapa.py        # precisa do mundo.py pronto
+python arte/porto_placas.py
+python arte/porto.py            # contêineres, guindastes, navio, mercado, farol
+python arte/porto_mapa.py       # precisa do mundo.py pronto
+python arte/mapa_geral.py       # junta os mapas dos bairros no mapa do jogo
 python arte/partidas.py         # moeda e carga de energia
 python arte/sons.py jogo/audio
 python arte/icone.py jogo
@@ -104,7 +112,7 @@ godot --headless --path jogo res://testes/arenas.tscn
 godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn
 godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn -- neon
 godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn -- neon_corrida
-godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn -- vale          # também: vale_corrida, moedas, batalha; "equilibrio" mede muitas batalhas seguidas
+godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn -- vale          # também: vale_corrida, porto, porto_corrida, moedas, batalha; "equilibrio" mede muitas batalhas seguidas
 
 # fogo e fumaça em poucos segundos, sem abrir o jogo
 godot --path jogo --rendering-method mobile --fixed-fps 20 res://testes/efeitos.tscn -- saida.png
@@ -120,11 +128,11 @@ O APK usa a chave de teste `ferramentas/teste.keystore` (senha pública "android
 
 ## O que foi testado e o que não foi
 
-- 123 verificações automáticas passam no motor do jogo: voo, freio, colisões, limites, as três corridas, treinamento, toque com vários dedos, as travessias do Distrito Neon e do Vale, o monotrilho, o trânsito, a maria-fumaça no trilho e as regras das moedas e da batalha.
-- O equilíbrio do Battle Royale foi medido em 48 partidas simuladas: um piloto automático mediano venceu 16 de 24, e um jogador parado não venceu nenhuma de 24.
+- 153 verificações automáticas passam no motor do jogo: voo, freio, colisões, limites, as quatro corridas, treinamento, toque com vários dedos, as travessias do Distrito Neon, do Vale e do Porto, o monotrilho, o trânsito, a maria-fumaça no trilho, os guindastes, carretas e rebocador do Porto e as regras das moedas e da batalha.
+- O equilíbrio do Battle Royale foi medido em 128 partidas simuladas: um piloto automático mediano venceu 44 de 84, e um jogador parado não venceu nenhuma de 44.
 - O conteúdo do APK foi aberto fora do projeto, em Linux, e carrega até o fim sem arquivos faltando.
 - As imagens foram geradas pelo mesmo renderizador usado no Android, rodando em computador e sem placa de vídeo.
-- A versão 0.7 rodou no S24 Ultra, perto de 30 quadros por segundo. **A 0.8 ainda não rodou em um celular.** Ela desenha menos triângulos em todas as regiões, mas o ganho real só aparece no aparelho: Ajustes › Gráficos › Relatório de fluidez mostra os números de cada lugar.
+- A versão 0.7 rodou no S24 Ultra, perto de 30 quadros por segundo. **Ainda não há medição da 0.8 nem da 0.9 em um celular.** O Porto Azul desenha de 65 mil a 250 mil triângulos por vista, menos que a Vila e o Festival, mas a fluidez real só aparece no aparelho: Ajustes › Gráficos › Relatório de fluidez mostra os números de cada lugar.
 
 ## Licenças
 

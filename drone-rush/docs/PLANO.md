@@ -35,6 +35,16 @@ A V5 imitava um diorama em pixels. Esta versão usa materiais realistas: reboco,
 | Vale dos Trilhos | Bairro pronto, ligado por estrada à Vila, com trem a vapor, sete travessias e a terceira pista de corrida |
 | Moedas ou Battle Royale | Os dois, nas quatro regiões |
 
+## O que entrou na versão 0.9
+
+| Item | O que foi feito |
+|---|---|
+| Porto Azul | Bairro pronto, ligado por estrada à Vila: cais com 495 contêineres, navio cargueiro, guindastes que descarregam, carretas, rebocador, armazéns, Mercado do Peixe, praia, píer e farol, com 11 travessias |
+| Mar | Água aberta até o horizonte, com ondas, espuma na praia, ilhas e barcos |
+| Corrida e partidas | Quarta pista de corrida e quinta região para moedas e Battle Royale |
+| Som | Mar, gaivotas e buzina do navio |
+| Menus | Regiões em duas colunas, porque a lista já não cabia na tela |
+
 ## Comparação com o guia da V5
 
 | Item da V5 | Situação na versão nativa |
@@ -49,15 +59,16 @@ A V5 imitava um diorama em pixels. Esta versão usa materiais realistas: reboco,
 | Altitude, velocidade, bússola, mira, alertas e minimapa | Pronto |
 | Gráficos Leve, Normal, Detalhado | Pronto, com um nível Ultra a mais |
 | Treinamento em seis etapas | Pronto |
-| Corrida de 14 arcos, centro, recorde e fantasma | Pronta em três pistas: Vila do Sol, Distrito Neon e Vale dos Trilhos |
+| Corrida de 14 arcos, centro, recorde e fantasma | Pronta em quatro pistas: Vila do Sol, Distrito Neon, Vale dos Trilhos e Porto Azul |
 | Cartão PNG da corrida | Fase 2 |
 | Vila do Sol | Pronta, com 59 casas e 52 construções atravessáveis |
 | Distrito Neon | Pronto, com 52 prédios, trânsito, monotrilho e 8 travessias |
 | Vale dos Trilhos | Pronto, com estação, maria-fumaça, viaduto, oficina e 7 travessias |
+| Porto Azul | Pronto, com navio, guindastes, mercado, praia, farol e 11 travessias |
 | Ponte até o Festival | Pronta, 1 das 12 |
 | Festival Aurora: palco, banda, telões, fogos, roda-gigante, público | Pronto |
-| Os outros cinco bairros | Fases 3 e 4 |
-| Voo livre sem interrupção entre bairros | Pronto entre a Vila, o Festival, o Distrito Neon e o Vale |
+| Os outros quatro bairros | Fases 3 e 4 |
+| Voo livre sem interrupção entre bairros | Pronto entre a Vila, o Festival, o Distrito Neon, o Vale e o Porto |
 | Hangar com seis cores | Pronto para os cinco modelos |
 | Cometa e Vórtice | Prontos, junto com os drones de corrida Raio e Flecha |
 | Rastro Eco por três centros | Pronto |
@@ -74,7 +85,7 @@ A V5 imitava um diorama em pixels. Esta versão usa materiais realistas: reboco,
 
 **Fase 2: completar a experiência atual.** Gravação de 30 segundos com o codificador de vídeo do Android, cartão da corrida, dificuldade dos rivais e ajustes de pilotagem a partir do seu teste.
 
-**Fase 3: Porto Azul e Estaleiro.** Cais, guindastes, navios e água, a paisagem que ainda falta no mapa.
+**Fase 3: Estaleiro.** Navio em construção, dique seco e galpões, vizinho do Porto Azul e aproveitando o mar que já existe.
 
 **Fase 4: mapa completo.** Obra Alta, Canteiro e Neo City, com as 12 pontes e os 912 × 912 m.
 
@@ -82,5 +93,5 @@ A V5 imitava um diorama em pixels. Esta versão usa materiais realistas: reboco,
 
 ## Decisões que são suas
 
-1. **Dificuldade dos rivais.** Está no meio-termo: um piloto automático mediano venceu 16 de 24 batalhas simuladas. Diga se ficou fácil ou difícil na sua mão.
-2. **Próximo bairro.** Sugiro o Porto Azul, porque traz mar, navios e guindastes, bem diferente do que já existe.
+1. **Dificuldade dos rivais.** Está no meio-termo: um piloto automático mediano venceu 44 de 84 batalhas simuladas. Diga se ficou fácil ou difícil na sua mão.
+2. **Próximo bairro.** Sugiro a Obra Alta, porque traz voo vertical entre andares, andaimes e gruas, bem diferente do que já existe. O Estaleiro é a alternativa mais rápida, por aproveitar o Porto.

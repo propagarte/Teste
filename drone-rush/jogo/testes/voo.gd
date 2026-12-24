@@ -500,7 +500,7 @@ func moedas() -> void:
 	var pa: Partida = j.partida
 	var d: Drone = j.drone
 	var bons := 0
-	for i in 4:
+	for i in Partida.lista().size():
 		var r := await joga("moedas", i, 0.62)
 		ok(absf(r.tempo - 90.0) < 0.1 and r.tabela.size() == 8, "moedas: 90 segundos e oito na tabela")
 		bons += int(r.pos <= 5)
@@ -508,7 +508,7 @@ func moedas() -> void:
 		for q in r.tabela:
 			soma += int(q.pontos)
 		ok(soma > 60, "todos disputam: %d moedas no total" % soma)
-	ok(bons >= 2, "um piloto mediano fica no pelotão da frente em %d de 4 regiões" % bons)
+	ok(bons >= 2, "um piloto mediano fica no pelotão da frente em %d de %d regiões" % [bons, Partida.lista().size()])
 	var parado := await joga("moedas", 0, 0.0)
 	ok(parado.pos == 8 or parado.pontos == 0, "quem não voa não vence")
 	Config.d.tiro_auto = 1
@@ -531,11 +531,11 @@ func moedas() -> void:
 
 ## Muitas batalhas seguidas, só para medir o equilíbrio: godot --headless ... -- equilibrio
 func equilibrio() -> void:
-	for f in [0.0, 0.6]:
+	for f in ([0.6, 0.6] if "medio" in OS.get_cmdline_user_args() else [0.0, 0.6]):
 		var pos := []
 		var tempo := []
-		for i in 6:
-			var r := await joga("batalha", i % 4, f)
+		for i in Partida.lista().size():
+			var r := await joga("batalha", i, f)
 			pos.append(r.pos)
 			tempo.append(roundi(r.tempo))
 		print("EQUILIBRIO força %.1f lugares %s tempos %s" % [f, pos, tempo])
@@ -547,12 +547,12 @@ func batalha() -> void:
 	var d: Drone = j.drone
 	var durou := 0.0
 	var ganhou := 0
-	for i in 4:
+	for i in Partida.lista().size():
 		var r := await joga("batalha", i, 0.6)
 		durou = maxf(durou, r.tempo)
 		ganhou += int(r.pos <= 4)
 	ok(durou < 170.0, "nenhuma batalha se arrasta (a maior durou %.0f s)" % durou)
-	ok(ganhou >= 1, "o piloto mediano passa da metade em %d de 4" % ganhou)
+	ok(ganhou >= 1, "o piloto mediano passa da metade em %d de %d" % [ganhou, Partida.lista().size()])
 	var r := await joga("batalha", 0, 0.0)
 	ok(r.pos > 1 and r.tempo > 12.0, "parado, o jogador cai, mas não na largada (%.0f s)" % r.tempo)
 	# regras
