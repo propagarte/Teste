@@ -95,6 +95,21 @@ const TAB := {
 	"roda_liga": {t = "metal", m = 0.5, c = Color(0.55, 0.56, 0.58), met = 1.0, r = 0.55, n = 0.1},
 	"trem_branco": {t = "metal", m = 2.0, c = Color(0.86, 0.87, 0.90), r = 0.35, n = 0.05, v = 0.6},
 	"placa_carro": {t = "metal", m = 0.5, c = Color(0.80, 0.82, 0.85), r = 0.7, n = 0.0},
+	# Vale dos Trilhos
+	"brita": {t = "brita", m = 1.7},
+	"telha_barro": {t = "telha_barro", m = 2.2, s = 0.5},
+	"tabua_velha": {t = "tabua_velha", m = 1.9},
+	"zinco_velho": {t = "zinco_velho", m = 2.0, met = 0.25, s = 0.4},
+	"loco_preto": {t = "metal", m = 1.0, c = Color(0.020, 0.021, 0.024), r = 0.62, n = 0.25, v = 0.7},
+	"vermelho_trem": {t = "metal", m = 1.0, c = Color(0.36, 0.022, 0.016), r = 0.62, n = 0.15, v = 0.7},
+	"vagao": {t = "madeira_pintada", m = 1.6, k = 2, r = 0.65, v = 0.5},
+	"vagao_creme": {t = "madeira_pintada", m = 1.6, c = Color(0.86, 0.74, 0.50), r = 0.65, v = 0.4},
+	"carvao": {t = "parede_pedra", m = 0.5, c = Color(0.035, 0.035, 0.038), r = 0.7, n = 1.6},
+	"tora": {t = "madeira", m = 0.7, c = Color(1.0, 0.86, 0.62), ganho = 2.2},
+	"ferrugem": {t = "metal", m = 1.0, c = Color(0.20, 0.085, 0.045), r = 1.3, n = 0.8, s = 0.7},
+	"feno": {t = "tecido", m = 0.5, c = Color(0.60, 0.44, 0.17), n = 2.0},
+	"rocha": {t = "concreto", m = 1.5, c = Color(0.46, 0.44, 0.41), n = 1.8, s = 0.5},
+	"trilho": {t = "metal", m = 1.0, c = Color(0.42, 0.39, 0.37), met = 0.9, r = 0.75, n = 0.3},
 	"tapete": {t = "tecido", m = 0.5, c = Color(0.34, 0.06, 0.07), n = 1.6},
 }
 
@@ -149,7 +164,16 @@ static func _cria(nome: String, luz: String) -> Material:
 		"neon_tubo": return _sh("tubo_neon")
 		"painel_led": return _sh("painel_led", {t_anuncios = load("res://texturas/lista_anuncios.webp")})
 		"maquina": return _sh("maquina", {t_ruido = tex("ruido")})
-		"janela_trem": return _sh("janela_trem")
+		"placas":
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = tex("vale_placas")
+			m.roughness = 0.45
+			return m
+		"moeda_ouro": return _sh("item", {cor = Color(1.0, 0.70, 0.20), metal = 1.0, aspereza = 0.24, brilho = 0.30})
+		"carga_verde": return _sh("item", {cor = Color(0.10, 1.0, 0.35), metal = 0.0, aspereza = 0.3, brilho = 1.6})
+		"carga_metal": return _sh("item", {cor = Color(0.16, 0.17, 0.19), metal = 0.7, aspereza = 0.4, brilho = 0.0})
+		"luz_verde": return _luminoso(Color(0.10, 1.0, 0.35), 3.0)
+		"janela_vagao", "janela_trem": return _sh("janela_trem")
 		"lataria": return _com_reflexo(_sh("lataria", {t_ruido = tex("ruido")}))
 		"neon_asfalto": return _chao_neon({t_cor = tex("asfalto_cor"), t_normal = tex("asfalto_normal"), t_orm = tex("asfalto_orm"), t_cor2 = tex("asfalto_gasto_cor"), metros = 2.6})
 		"neon_calcada": return _chao_neon({t_cor = tex("calcada_cor"), t_normal = tex("calcada_normal"), t_orm = tex("calcada_orm"), t_cor2 = tex("calcada_cor"), metros = 2.4, calcada = 1.0})
@@ -175,6 +199,7 @@ static func _cria(nome: String, luz: String) -> Material:
 			return m
 		"vidro": return _sh("vidro", {t_ruido = tex("ruido")})
 		"folhagem": return _sh("folhagem", {t_cor = tex("folhagem_cor"), t_normal = tex("folhagem_normal")})
+		"agulhas": return _sh("folhagem", {t_cor = tex("agulhas_cor"), t_normal = tex("agulhas_normal")})
 		"capim": return _sh("capim", {t_ruido = tex("ruido"), t_luz = tex("chao_luz")})
 		"bandeira": return _sh("bandeira")
 		"pele_bumbo": return _pele_bumbo()

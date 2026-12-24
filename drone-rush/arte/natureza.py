@@ -3,7 +3,7 @@ Uso: python natureza.py [atlas] [plantas] [--previa pasta]"""
 import sys
 from comum import *
 
-ALBEDO.update({"folhagem": .3, "casca": .2, "capim": .3})
+ALBEDO.update({"agulhas": .2, "folhagem": .3, "casca": .2, "capim": .3})
 TEX = os.path.join(AQUI, "..", "jogo", "texturas")
 # células do atlas (u0, v0) com v para cima; cada uma ocupa metade
 CEL = {"folhas": (0, .5), "ipe": (.5, .5), "bougan": (0, 0), "fronde": (.5, 0)}
@@ -344,17 +344,17 @@ def impostores(res=512):
     """Renderiza cada árvore de frente (cor com sombra própria e normal) para o fundo do cenário."""
     from PIL import Image
     from scipy.ndimage import distance_transform_edt
-    nomes = ["arvore_a", "arvore_b", "ipe", "palmeira_b"]
+    nomes = ["arvore_a", "arvore_b", "ipe", "palmeira_b", "araucaria", "araucaria_b"]
     limpa()
     sc = bpy.context.scene
     obs = []
     for i, n in enumerate(nomes):
         o = PLANTAS[n]().objeto(0)
-        o.location = ((i % 2) * 20, 0, (i // 2) * 20)  # mesma ordem das células do atlas: linha de baixo primeiro
+        o.location = ((i % 3) * 20, 0, (i // 3) * 20)  # mesma ordem das células do atlas: linha de baixo primeiro
         o.rotation_euler.z = .6
         obs.append(o)
     mats = {}
-    for nm in ("folhagem", "casca"):
+    for nm in ("folhagem", "casca", "agulhas"):
         nt = bpy.data.materials[nm].node_tree
         t = nt.nodes.new("ShaderNodeTexImage")
         t.image = bpy.data.images.load(f"{TEX}/{nm}_cor.webp")
@@ -365,7 +365,7 @@ def impostores(res=512):
         nt.links.new(geo.outputs["Normal"], mad.inputs[0])
         nt.links.new(mad.outputs[0], em.inputs[0])
         nt.links.new(t.outputs[0], df.inputs[0])
-        if nm == "folhagem":
+        if nm != "casca":
             nt.links.new(t.outputs[1], mx.inputs[0])
         else:
             mx.inputs[0].default_value = 1
@@ -374,8 +374,8 @@ def impostores(res=512):
         nt.links.new(mx.outputs[0], nt.nodes["Material Output"].inputs[0])
         mats[nm] = (nt, em, mx)
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
-    cam.data.type, cam.data.ortho_scale = "ORTHO", 40
-    cam.location, cam.rotation_euler = (10, -60, 19.6), (math.pi / 2, 0, 0)
+    cam.data.type, cam.data.ortho_scale = "ORTHO", 60  # três células de 20 m na largura, duas na altura
+    cam.location, cam.rotation_euler = (20, -60, 19.6), (math.pi / 2, 0, 0)
     sc.collection.objects.link(cam)
     sc.camera = cam
     for i, o in enumerate(obs):  # cada árvore ocupa uma célula de 20 m com a base em -0,4 m
@@ -383,7 +383,7 @@ def impostores(res=512):
         o.scale = (k, k, k)
         ESCALA[nomes[i]] = 20.0 / k
     sc.render.engine, sc.render.film_transparent = "CYCLES", True
-    sc.render.resolution_x = sc.render.resolution_y = res * 2
+    sc.render.resolution_x, sc.render.resolution_y = res * 3, res * 2
     sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.transparent_max_bounces = 32, True, 64
     sc.world = bpy.data.worlds.new("w")
     sc.world.use_nodes = True
@@ -410,6 +410,94 @@ def impostores(res=512):
     print("  impostores ok", flush=True)
 
 
+def agulhas(res=512):
+    """Tufo de araucária: raminhos cobertos de folhas curtas e duras, vistos de cima. Cor com recorte e normal."""
+    from PIL import Image, ImageDraw, ImageFilter
+    rng = np.random.default_rng(83)
+    R = res * 4
+    cor, alfa, nor = Image.new("RGB", (R, R), (40, 62, 28)), Image.new("L", (R, R), 0), Image.new("RGB", (R, R), (128, 128, 255))
+    dc, da, dn = ImageDraw.Draw(cor), ImageDraw.Draw(alfa), ImageDraw.Draw(nor)
+    ramos = []
+    for k in range(15):
+        a = 2 * math.pi * k / 15 + rng.uniform(-.14, .14)
+        ramos.append((a, rng.uniform(.36, .485) * R, rng.uniform(-.5, .5)))
+    for a, comp, curva in sorted(ramos, key=lambda q: -q[1]):
+        n = int(comp / R * 330)
+        for i in range(n):
+            t = i / n
+            b = a + curva * t * .45
+            x, y = R / 2 + math.cos(b) * comp * t, R / 2 + math.sin(b) * comp * t
+            for lado in (-1, 1):
+                g = b + lado * rng.uniform(.5, 1.15)
+                L = R * .040 * (1 - .45 * t) * rng.uniform(.75, 1.2)
+                x1, y1 = x + math.cos(g) * L, y + math.sin(g) * L
+                tom = (.42 + .58 * t) * rng.uniform(.75, 1.2)
+                c = tuple(int(min(255, q * tom)) for q in ((58, 96, 42) if rng.random() < .8 else (84, 118, 52)))
+                w = max(3, int(R * .0050 * (1 - .4 * t)))
+                dc.line((x, y, x1, y1), fill=c, width=w)
+                da.line((x, y, x1, y1), fill=255, width=w)
+                dn.line((x, y, x1, y1), fill=(int(128 + 70 * math.cos(g + lado * 1.57)), int(128 - 70 * math.sin(g + lado * 1.57)), 215), width=w)
+        dc.line((R / 2, R / 2, x, y), fill=(66, 50, 34), width=int(R * .004))
+    a = np.array(alfa.resize((res, res), Image.LANCZOS))
+    c = np.array(cor.resize((res, res), Image.LANCZOS))
+    from scipy.ndimage import distance_transform_edt
+    idx = distance_transform_edt(a < 200, return_distances=False, return_indices=True)
+    Image.fromarray(np.dstack([c[idx[0], idx[1]], a])).save(f"{TEX}/agulhas_cor.webp", quality=92, method=6, exact=True)
+    n = np.array(nor.resize((res, res), Image.LANCZOS))
+    Image.fromarray(n[idx[0], idx[1]]).save(f"{TEX}/agulhas_normal.webp", quality=92, method=6)
+    print("  agulhas ok", flush=True)
+
+
+def araucaria(nome, seed, alt=15.0, taca=5.2, andares=4):
+    """Pinheiro-do-paraná: tronco reto e limpo, copa em taça com os galhos em candelabro e um tufo em cada ponta."""
+    m = Malha(nome)
+    rng = np.random.default_rng(seed)
+    m.carta(1, 1)
+    m.tinta = (.8, 0, 0, 1)
+    m.torno([(.52, -.4), (.40, .1), (.33, .8), (.29, alt * .35), (.23, alt * .7), (.13, alt * .98), (.03, alt * 1.02)], "casca", 10)
+
+    def tufo(c, r, pra_cima=.8, n=3):
+        for k in range(n):
+            a = 2 * math.pi * k / n + rng.uniform(-.4, .4)
+            inc = Vector((math.cos(a) * .55, math.sin(a) * .55, pra_cima + rng.uniform(-.1, .2))).normalized()
+            u = inc.orthogonal().normalized()
+            g = rng.uniform(0, 6.28)
+            u = (u * math.cos(g) + inc.cross(u) * math.sin(g)).normalized()
+            v = inc.cross(u)
+            p0 = Vector(c) + inc * r * .10 * k
+            pts, uv, nn, cc = [], [], [], []
+            for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                p = p0 + u * (i * r) + v * (j * r) + Vector((0, 0, r * .16))
+                pts.append(tuple(p))
+                uv.append((.5 + i * .5, .5 + j * .5))
+                nn.append(tuple((inc * .7 + (p - p0).normalized() * .4 + Vector((0, 0, .5))).normalized()))
+                cc.append((min(1, .62 + .38 * (c[2] - alt * .7) / (alt * .34)), .7, rng_var(c), 1))
+            m.face(pts, "agulhas", uv, uv, 0, nn, cc)
+
+    for q in range(andares):  # cada verticilo sai mais curto e mais alto
+        z0 = alt * (.70 + .28 * q / max(andares - 1, 1))
+        L = taca * (1.0 - .62 * q / max(andares - 1, 1))
+        k = 8 - q
+        for i in range(k):
+            a = 2 * math.pi * (i + .5 * (q % 2)) / k + rng.uniform(-.18, .18)
+            fora = Vector((math.cos(a), math.sin(a), 0))
+            comp = L * rng.uniform(.82, 1.08)
+            P = [Vector((0, 0, z0)) + fora * (comp * t) + Vector((0, 0, -comp * .10 * math.sin(math.pi * min(1, t * 1.3)) + comp * .34 * t ** 3.2)) for t in (0, .3, .62, .86, 1.0)]
+            for s in range(4):
+                m.tinta = (.7, 0, 0, 1)
+                m.tubo(tuple(P[s]), tuple(P[s + 1]), .085 * (1 - s * .2), .085 * (1 - (s + 1) * .2), "casca", 5)
+            tufo(tuple(P[4]), 1.02 * rng.uniform(.85, 1.1))
+            lat = Vector((-fora.y, fora.x, 0))
+            for sg in (-1, 1):
+                p = P[3] + lat * sg * comp * .20 + Vector((0, 0, .10))
+                m.tubo(tuple(P[2]), tuple(p), .045, .03, "casca", 4)
+                tufo(tuple(p), .84 * rng.uniform(.85, 1.1), n=2)
+    tufo((0, 0, alt * 1.02), .95, 1.2)
+    m.pontos["copa"] = [alt * .85, taca]
+    m.pontos["tronco"] = [.42, alt * .95]
+    return m
+
+
 ESCALA = {}
 PLANTAS = {
     "arvore_a": lambda: arvore("arvore_a", 11, "folhas", 3.2, 2.1, .24, 3, 1.75, 2),
@@ -417,6 +505,8 @@ PLANTAS = {
     "ipe": lambda: arvore("ipe", 37, "ipe", 3.4, 1.9, .20, 3, 1.35, 2, .16),
     "palmeira": lambda: palmeira("palmeira", 41),
     "palmeira_b": lambda: palmeira("palmeira_b", 47, 7.5, 18, 3.1),
+    "araucaria": lambda: araucaria("araucaria", 81),
+    "araucaria_b": lambda: araucaria("araucaria_b", 87, 10.5, 3.7, 5),
     "arbusto": lambda: arbusto("arbusto", 51, "folhas"),
     "arbusto_flor": lambda: arbusto("arbusto_flor", 53, "bougan", .7, 30, .75),
     "trepadeira": lambda: trepadeira("trepadeira", 61),
@@ -429,12 +519,15 @@ if __name__ == "__main__":
     pv = arg[arg.index("--previa") + 1] if "--previa" in arg else None
     if "atlas" in arg or not arg:
         atlas()
+    if "agulhas" in arg or not arg:
+        agulhas()
     if "impostores" in arg or not arg:
         impostores()
     if "plantas" in arg or not arg:
         limpa()
         obs = []
-        for i, (n, f) in enumerate(PLANTAS.items()):
+        so = [a for a in arg if a in PLANTAS] or list(PLANTAS)
+        for i, (n, f) in enumerate((n, PLANTAS[n]) for n in so):
             m = f()
             ob = m.objeto(0)
             exporta(m, [ob])

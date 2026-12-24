@@ -24,7 +24,7 @@ const PADRAO := {
 	qualidade = 2, adaptavel = true, fps = 60, desfoque = 1, luz = 0, mostra_fps = false,
 	esquema = 0, sensibilidade = 1.0, zona_morta = 0.12, vibrar = true,
 	som = 0.9, musica = 0.8, modelo = 0, cor = 0, rastro = 0, eco = false, treino_feito = false,
-	recordes = {}, casas_max = 0,
+	recordes = {}, casas_max = 0, partidas = {}, tiro_auto = 1,
 }
 
 var d: Dictionary = PADRAO.duplicate(true)

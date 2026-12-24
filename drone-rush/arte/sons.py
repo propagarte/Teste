@@ -144,6 +144,84 @@ def agua():
     return laco(x * (.5 + m / m.max()), .4)
 
 
+def trem():
+    """Maria-fumaça em marcha: quatro bufadas por volta de roda, chocalho de ferro e o rolar nos trilhos."""
+    n = SR * 2
+    t = np.arange(n) / SR
+    x = passa(rng.normal(0, 1, n), 40, 260) * .22
+    for k in range(8):
+        i = int(k * .25 * SR)
+        m = int(.24 * SR)
+        e = np.exp(-np.arange(m) / SR * 17) * (1 - np.exp(-np.arange(m) / SR * 260))
+        b = passa(rng.normal(0, 1, m), 130, 2100) * e * (1.0 if k % 4 == 0 else .72)
+        x[i:i + m] += b * 1.6
+        c = int(.045 * SR)
+        j = i + int(.12 * SR)
+        x[j:j + c] += np.sin(2 * np.pi * (410 + 37 * (k % 3)) * np.arange(c) / SR) * np.exp(-np.arange(c) / SR * 90) * .10
+    return x
+
+
+def apito():
+    """Apito a vapor de três vozes: um curto e um longo."""
+    d = 3.4
+    t = np.arange(int(SR * d)) / SR
+    e = np.where(t < .55, np.minimum(t / .05, 1) * np.clip((.55 - t) / .10, 0, 1), np.where(t < .75, 0, np.minimum((t - .75) / .08, 1) * np.clip((d - .5 - t) / .45, 0, 1)))
+    f = 1 - .035 * np.exp(-((t - .75) % 2.7) * 9) - .05 * np.clip((t - 2.4) / .5, 0, 1)
+    fase = 2 * np.pi * np.cumsum(f) / SR
+    x = sum(a * np.sin(fase * h * (1 + .0015 * k)) for k, (h, a) in enumerate(((392, 1), (466, .8), (587, .7), (784, .30), (1174, .18))))
+    x = x * (1 + .10 * np.sin(2 * np.pi * 6.1 * t)) + passa(rng.normal(0, 1, len(t)), 900, 5200) * .55
+    return x * e
+
+
+def moeda():
+    """Duas notas de sino, a segunda uma quinta acima."""
+    t = T(.7)
+    x = np.zeros_like(t)
+    for t0, f in ((0, 1318.5), (.07, 1975.5)):
+        u = np.maximum(t - t0, 0)
+        x += sum(a * np.sin(2 * np.pi * f * h * u) * np.exp(-u * d) for h, a, d in ((1, 1, 9), (2.0, .45, 14), (3.01, .25, 20), (5.4, .12, 34))) * (t >= t0)
+    return x
+
+
+def carga():
+    """Energia subindo: três notas em arpejo com brilho."""
+    t = T(.9)
+    x = np.zeros_like(t)
+    for k, f in enumerate((523.25, 659.25, 1046.5)):
+        u = np.maximum(t - .085 * k, 0)
+        x += (np.sin(2 * np.pi * f * u) + .3 * np.sin(4 * np.pi * f * u + .4)) * np.exp(-u * 5.5) * np.minimum(u * 90, 1) * (.7 + .15 * k)
+    return x
+
+
+def tiro():
+    """Disparo de energia: queda rápida de tom com um estalo de ar."""
+    t = T(.30)
+    f = 320 + 2100 * np.exp(-t * 26)
+    fase = 2 * np.pi * np.cumsum(f) / SR
+    x = (np.sin(fase) + .35 * np.sin(2.01 * fase)) * np.exp(-t * 17)
+    return x * np.minimum(t * 900, 1) + passa(rng.normal(0, 1, len(t)), 1400, 8000) * np.exp(-t * 60) * .55 + np.sin(2 * np.pi * 95 * t) * np.exp(-t * 28) * .5
+
+
+def explosao():
+    t = T(2.4)
+    r = rng.normal(0, 1, len(t))
+    grave = passa(r, 28, 170) * np.exp(-t * 2.3) * 5 + np.sin(2 * np.pi * np.cumsum(34 + 62 * np.exp(-t * 9)) / SR) * np.exp(-t * 4.5) * 1.3
+    meio = passa(r, 170, 1800) * np.exp(-t * 6.5) * 2.0
+    agudo = passa(r, 2200, 9000) * np.exp(-t * 26) * 1.2
+    cacos = np.zeros_like(t)
+    for _ in range(16):
+        i = int(rng.uniform(.10, .95) * SR)
+        m = int(.09 * SR)
+        cacos[i:i + m] += np.sin(2 * np.pi * rng.uniform(1700, 5200) * np.arange(m) / SR) * np.exp(-np.arange(m) / SR * rng.uniform(40, 95)) * rng.uniform(.05, .2)
+    return np.tanh((grave + meio + agudo) * 1.3) * np.minimum(t * 700, 1) + cacos
+
+
+def acerto():
+    """Confirmação seca de que o tiro acertou."""
+    t = T(.16)
+    return (np.sin(2 * np.pi * 1850 * t) + .6 * np.sin(2 * np.pi * 2770 * t)) * np.exp(-t * 48) + passa(rng.normal(0, 1, len(t)), 2500, 9000) * np.exp(-t * 120) * .5
+
+
 def show():
     """Música original do Aurora: 124 bpm, lá menor, 32 compassos (~62 s), em laço."""
     bpm = 124
@@ -253,3 +331,10 @@ if __name__ == "__main__":
     salva("toque", np.sin(2 * np.pi * 1250 * t) * np.exp(-t * 90) + .4 * np.sin(2 * np.pi * 2500 * t) * np.exp(-t * 130), .4)
     salva("fim", sum(np.pad(sino(f, 2.2), (int(i * .13 * SR), int((4 - i) * .13 * SR))) for i, f in enumerate((523.3, 659.3, 784, 987.8, 1046.5))), .7)
     salva("cidade", cidade(), .6)
+    salva("trem", trem(), .75)
+    salva("apito", apito(), .7)
+    salva("moeda", moeda(), .55)
+    salva("carga", carga(), .55)
+    salva("tiro", tiro(), .55)
+    salva("explosao", explosao(), .9)
+    salva("acerto", acerto(), .45)

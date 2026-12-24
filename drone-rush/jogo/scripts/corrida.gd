@@ -8,6 +8,7 @@ signal terminou(r: Dictionary)
 const PISTAS := [
 	{id = "vila_do_sol", nome = "Vila do Sol", sobre = "Ruas, ponte e praça ao entardecer.", lugar = 0},
 	{id = "distrito_neon", nome = "Distrito Neon", sobre = "Galeria, átrio, estação e passarela entre torres.", lugar = 4},
+	{id = "vale_dos_trilhos", nome = "Vale dos Trilhos", sobre = "Viaduto, pontilhão, túnel velho e oficina das locomotivas.", lugar = 6},
 ]
 const CENTRO := 0.62
 const NOTAS := [0, 3, 5, 7, 10, 12, 15, 12, 10, 7, 10, 12, 15, 19]

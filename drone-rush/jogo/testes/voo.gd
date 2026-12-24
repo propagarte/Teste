@@ -267,6 +267,253 @@ func distrito() -> void:
 	Comandos.roteiro = {}
 
 
+## As sete travessias, o trem e os limites do Vale dos Trilhos.
+func vale() -> void:
+	print("— Vale dos Trilhos")
+	var d: Drone = j.drone
+	var n: Vale = j.mundo.vale
+	var bateu := [0]
+	d.bateu.connect(func(f):
+		bateu[0] += 1
+		if bateu[0] < 12: print("         toque a %.1f m/s em %s" % [f, d.global_position]))
+	j.comeca("livre", 0)
+	Comandos.roteiro = {}
+	await passos(30)
+	var t := await pilota([Vector3(0, 12, 0), Vector3(-60, 14, -8), Vector3(-134, 14, -12), Vector3(-180, 14, -8), Vector3(-236, 12, 4)], 1.0, 60.0)
+	ok(t > 0.0 and not d.fora and j._area == "Vale dos Trilhos", "voa da Vila até o Vale em %.0f s sem sair do mapa" % t)
+	n._parado = 1e6 # o trem espera na estação durante o teste das travessias
+	n._partiu = false
+	n._s = n._para_em
+	n._poe_trem()
+	var total := 0
+	for q in [["estação", [Vector3(-236, 9.0, 12), Vector3(-236, 9.0, 18), Vector3(-236, 9.0, 34.5)]],
+			["passarela", [Vector3(-237, 9.3, 36.4), Vector3(-262, 9.4, 36.8), Vector3(-283, 9.5, 35.0)]],
+			["viaduto", [Vector3(-296, 9, 26), Vector3(-304.5, 3.0, 28), Vector3(-304.5, 2.5, 40), Vector3(-304.5, 2.5, 50)]],
+			["caixa-d'água", [Vector3(-304, 16, 52), Vector3(-337.6, 12, 47), Vector3(-337.6, 8.7, 43), Vector3(-337.6, 8.7, 39.5), Vector3(-337.6, 8.7, 32), Vector3(-337.6, 8.7, 28)]],
+			["pontilhão", [Vector3(-330, 12, 20), Vector3(-316.2, 6, 10), Vector3(-316.2, 2.2, 4), Vector3(-316.2, 2.2, -6), Vector3(-316.2, 2.2, -18)]],
+			["túnel velho", [Vector3(-330, 12, -52), Vector3(-355, 9.2, -86), Vector3(-366, 9.2, -88), Vector3(-383, 9.2, -88), Vector3(-406, 9.2, -88)]],
+			["oficina", [Vector3(-411, 24, -62), Vector3(-411, 27, -30), Vector3(-411, 16, 40), Vector3(-411, 11, 52), Vector3(-409, 10.0, 54), Vector3(-388, 10.0, 54), Vector3(-368, 10.0, 54)]]]:
+		t = await pilota(q[1], 0.3 if q[0] in ["caixa-d'água", "passarela"] else 0.45, 90.0)
+		total += 1
+		ok(t > 0.0 and j.passagens.feitas.size() == total, "travessia: %s (%d de 7) em %.0f s" % [q[0], j.passagens.feitas.size(), t])
+		total = j.passagens.feitas.size()
+	ok(bateu[0] == 0, "as sete travessias cabem com folga (%d toques)" % bateu[0])
+	# o trem: rodas no trilho, parada na plataforma, entra e sai dos túneis
+	n._parado = 0.5
+	d.coloca(Vector3(-262, 24, 0), 0.0)
+	Comandos.roteiro = {}
+	var alto := 0.0
+	var sumiu := false
+	var voltou := false
+	var parou := 0
+	var solto := 0.0
+	for k in 120 * 95:
+		await get_tree().physics_frame
+		for v in n._trem:
+			if v.no.visible:
+				alto = maxf(alto, absf(v.no.position.y - n.d.trilho))
+		for i in n._trem.size() - 1:
+			var a: float = n._trem[i].no.position.distance_to(n._trem[i + 1].no.position)
+			solto = maxf(solto, absf(a - (n.COMPOSICAO[i][1] - n.COMPOSICAO[i + 1][1])))
+		if n._fora > 0.0 and not n._trem.any(func(v): return v.no.visible):
+			sumiu = true
+		if sumiu and n._trem.all(func(v): return v.no.visible):
+			voltou = true
+		if voltou and n._parado > 0.0:
+			parou += 1
+	ok(alto < 0.01, "o trem corre encostado no trilho (diferença máxima %.3f m)" % alto)
+	ok(solto < 0.6, "os vagões não se separam nas curvas (%.2f m)" % solto)
+	ok(sumiu and voltou and parou > 120 * 5, "some num túnel, volta pelo outro e para na estação (%s, %s, %.1f s)" % [sumiu, voltou, parou / 120.0])
+	ok(absf(n._trem[3].no.position.x - n.d.estacao) < 0.5 or parou > 0, "o vagão do meio fica em frente à estação")
+	for q in [[Vector3(-416, 30, 0), -1.0, 0.0], [Vector3(-300, 30, 108), 0.0, -1.0], [Vector3(-300, 30, -114), 0.0, 1.0]]:
+		d.coloca(q[0], 0.0)
+		Comandos.roteiro = {lado = q[1], frente = q[2]}
+		await passos(420)
+		var p := d.global_position
+		ok(p.x > -424.5 and p.z > -122.5 and p.z < 116.5, "limite do Vale segura o drone (%.0f, %.0f)" % [p.x, p.z])
+	for q in [[Vector3(-236, 12, 4), 6.8], [Vector3(-212, 12, -5), 6.8]]:
+		d.coloca(q[0], 0.0)
+		Comandos.roteiro = {sobe = -1.0}
+		await passos(420)
+		ok(d.pousado and absf(d.global_position.y - q[1]) < 0.35, "pousa na %s (y = %.2f)" % ["praça" if q[0].x < -220 else "rua", d.global_position.y])
+	Comandos.roteiro = {}
+
+
+## Piloto de teste das partidas: usa a mesma malha de voo dos rivais e os comandos do jogador.
+func joga(tipo: String, regiao: int, forca: float) -> Dictionary:
+	var pa: Partida = j.partida
+	j._pediu(tipo, regiao)
+	Comandos.roteiro = {}
+	var d: Drone = j.drone
+	while not pa.correndo:
+		await get_tree().physics_frame
+	var fim := [{}]
+	var levou := [0, 0]
+	var f1 := func(r): fim[0] = r
+	var f2 := func(_a, _b): levou[0] += 1
+	var f3 := func(_c): levou[1] += 1
+	pa.terminou.connect(f1)
+	pa.ferido.connect(f2)
+	pa.acertou.connect(f3)
+	var rota := PackedVector3Array()
+	var pensa := 0.0
+	var fora := 0.0
+	while fim[0].is_empty():
+		await get_tree().physics_frame
+		if fim[0].is_empty() and forca > 0.0:
+			pensa -= 1.0 / 120.0
+			var olha = null
+			if tipo == "moedas":
+				if pensa <= 0.0 or rota.is_empty():
+					var m := 1e9
+					var alvo := -1
+					for t in pa.itens:
+						if t.falta <= 0.0 and t.p.distance_to(d.global_position) < m:
+							m = t.p.distance_to(d.global_position)
+							alvo = t.no
+					var g := pa._grafo(regiao)
+					rota = g.get_point_path(g.get_closest_point(d.global_position), alvo) if alvo >= 0 else PackedVector3Array()
+					if alvo >= 0:
+						var reta := true
+						for o in [Vector3.ZERO, Vector3(0.7, 0, 0), Vector3(-0.7, 0, 0), Vector3(0, 0, 0.7), Vector3(0, 0, -0.7), Vector3(0, -0.5, 0)]:
+							reta = reta and pa._livre(d.global_position + o, g.get_point_position(alvo) + o)
+						if reta: # à vista e sem nada no meio: vai direto, como uma pessoa faria
+							rota = PackedVector3Array([g.get_point_position(alvo)])
+					pensa = 6.0
+			else:
+				var m := 1e9
+				for i in range(1, 8):
+					var q := pa.pilotos[i]
+					if q.vivo and q.p.distance_to(d.global_position) < m:
+						m = q.p.distance_to(d.global_position)
+						olha = q.p
+				if pensa <= 0.0 and olha != null:
+					var g := pa._grafo(regiao)
+					var meta: Vector3 = olha + (pa.anel_c - olha).limit_length(14.0)
+					if Partida._plano(d.global_position, pa.anel_c) > pa.anel_r - 6.0:
+						meta = pa.anel_c + Vector3(0, 6, 0)
+					rota = g.get_point_path(g.get_closest_point(d.global_position), g.get_closest_point(meta))
+					pensa = 1.6
+			while not rota.is_empty() and rota[0].distance_to(d.global_position) < (1.2 if rota.size() == 1 else 3.0):
+				rota.remove_at(0)
+			var e: Vector3 = rota[0] - d.global_position if not rota.is_empty() else Vector3.ZERO
+			var mira: Vector3 = olha - d.global_position if olha != null else e
+			var dr := angle_difference(d.rumo, atan2(-mira.x, -mira.z)) if Vector2(mira.x, mira.z).length() > 1.0 else 0.0
+			var loc := Basis(Vector3.UP, d.rumo).inverse() * e
+			var h := Vector2(loc.x, -loc.z).limit_length(1.0) * forca * (1.0 if rota.size() > 1 else clampf(e.length() * 0.16, 0.45, 1.0))
+			Comandos.roteiro = {giro = clampf(-dr * 1.6, -1, 1), sobe = clampf(e.y * 0.6, -1, 1), frente = h.y, lado = h.x}
+			fora += 1.0 / 120.0 if pa.fora_do_anel() else 0.0
+	pa.terminou.disconnect(f1)
+	pa.ferido.disconnect(f2)
+	pa.acertou.disconnect(f3)
+	Comandos.roteiro = {}
+	var r: Dictionary = fim[0]
+	print("         %s em %s, força %.1f: %dº, %s em %.0f s, levou %d tiros, acertou %d, %.0f s fora do anel | %s" % [tipo, r.arena, forca, r.pos, "%d moedas" % r.pontos if tipo == "moedas" else "%d abates" % r.abates, r.tempo, levou[0], levou[1], fora,
+		", ".join(r.tabela.map(func(q): return "%s %d" % ["VOCÊ" if q.eu else q.nome, q.pontos if tipo == "moedas" else q.abates]))])
+	while j.tela.atual != "fim":
+		await get_tree().process_frame
+	return r
+
+
+func moedas() -> void:
+	print("— Moedas")
+	var pa: Partida = j.partida
+	var d: Drone = j.drone
+	var bons := 0
+	for i in 4:
+		var r := await joga("moedas", i, 0.62)
+		ok(absf(r.tempo - 90.0) < 0.1 and r.tabela.size() == 8, "moedas: 90 segundos e oito na tabela")
+		bons += int(r.pos <= 5)
+		var soma := 0
+		for q in r.tabela:
+			soma += int(q.pontos)
+		ok(soma > 60, "todos disputam: %d moedas no total" % soma)
+	ok(bons >= 2, "um piloto mediano fica no pelotão da frente em %d de 4 regiões" % bons)
+	var parado := await joga("moedas", 0, 0.0)
+	ok(parado.pos == 8 or parado.pontos == 0, "quem não voa não vence")
+	Config.d.tiro_auto = 1
+	j._pediu("moedas", 1)
+	while not pa.correndo:
+		await get_tree().physics_frame
+	var m: Dictionary = pa.itens[3]
+	d.coloca(m.p, 0.0)
+	await passos(4)
+	ok(pa.pilotos[0].pontos == 1 and m.falta > 6.5, "a moeda conta e some")
+	d.coloca(m.p + Vector3(0, 12, 0), 0.0)
+	var volta := 0
+	while m.falta > 0.0 and volta < 2000:
+		await get_tree().physics_frame
+		volta += 1
+	ok(absf(volta / 120.0 - 7.0) < 0.3, "reaparece em 7 segundos (%.1f)" % (volta / 120.0))
+	j.menu()
+	ok(d.limites == Drone.LIMITES and not pa.visible, "sair da partida devolve o mapa inteiro")
+
+
+func batalha() -> void:
+	print("— Battle Royale")
+	var pa: Partida = j.partida
+	var d: Drone = j.drone
+	var durou := 0.0
+	var ganhou := 0
+	for i in 4:
+		var r := await joga("batalha", i, 0.6)
+		durou = maxf(durou, r.tempo)
+		ganhou += int(r.pos <= 4)
+	ok(durou < 170.0, "nenhuma batalha se arrasta (a maior durou %.0f s)" % durou)
+	ok(ganhou >= 1, "o piloto mediano passa da metade em %d de 4" % ganhou)
+	var r := await joga("batalha", 0, 0.0)
+	ok(r.pos > 1 and r.tempo > 12.0, "parado, o jogador cai, mas não na largada (%.0f s)" % r.tempo)
+	# regras
+	j._pediu("batalha", 0)
+	while not pa.correndo:
+		await get_tree().physics_frame
+	for i in range(1, 8):
+		pa.pilotos[i].t_ia = 1e9
+		pa.pilotos[i].tiro = 1e9
+	Comandos.roteiro = {}
+	d.coloca(Vector3(2, 30, -28), 0.0)
+	var alvo := pa.pilotos[1]
+	alvo.no.coloca(Vector3(2, 30, -33), 0.0)
+	pa.automatico = false
+	Config.d.tiro_auto = 0
+	await passos(40)
+	ok(pa.mira == 1 and alvo.energia == 100.0, "a mira trava no rival à frente sem atirar sozinha")
+	var antes: float = alvo.energia
+	Comandos.roteiro = {atira = true}
+	await passos(26)
+	Comandos.roteiro = {}
+	await passos(60)
+	ok(alvo.energia <= antes - 25.0 and fmod(antes - alvo.energia, 25.0) < 0.01, "cada acerto do jogador tira 25 (energia %d)" % alvo.energia)
+	for k in 9: # os que se perderem no ar não contam
+		if not alvo.vivo:
+			break
+		alvo.t_ia = 1e9
+		alvo.no.coloca(Vector3(2, 30, -33), 0.0)
+		Comandos.roteiro = {atira = true}
+		await passos(10)
+		Comandos.roteiro = {}
+		await passos(60)
+	ok(not alvo.vivo and pa.pilotos[0].abates == 1 and pa.vivos() == 7, "quatro acertos derrubam: 1 abate, 7 no ar")
+	var p0 := d.global_position
+	j._botao("reposicionar")
+	ok(d.global_position.distance_to(p0) < 0.5, "reposicionar não funciona na batalha")
+	pa.pilotos[0].energia = 60.0
+	d.coloca(pa.itens[0].p, 0.0)
+	await passos(10)
+	ok(absf(pa.pilotos[0].energia - 85.0) < 0.5, "a carga verde devolve 25 (energia %d)" % pa.pilotos[0].energia)
+	d.coloca(Vector3(2 + 80, 30, -28), 0.0)
+	await passos(120)
+	ok(pa.pilotos[0].energia < 82.0 and pa.fora_do_anel(), "fora do anel a energia cai (%.0f)" % pa.pilotos[0].energia)
+	# parede bloqueia
+	d.coloca(Vector3(0, 2.0, -26), 0.0)
+	var o := pa.pilotos[2]
+	o.no.coloca(Vector3(-3.3, 2.0, -52), 0.0)
+	await passos(30)
+	ok(pa.mira != 2, "a casa no meio impede a mira")
+	Config.d.tiro_auto = 1
+	j.menu()
+
+
 func _ready() -> void:
 	Config.d = Config.PADRAO.duplicate(true)
 	j = (load("res://cenas/principal.tscn") as PackedScene).instantiate()
@@ -288,6 +535,13 @@ func _ready() -> void:
 		print("FALHAS: %d" % falhas)
 		get_tree().quit(mini(falhas, 100))
 		return
+	for q in [["vale", vale], ["moedas", moedas], ["batalha", batalha], ["vale_corrida", corre.bind(2)]]:
+		if so.has(q[0]):
+			await q[1].call()
+			Comandos.roteiro = null
+			print("FALHAS: %d" % falhas)
+			get_tree().quit(mini(falhas, 100))
+			return
 	if so.has("neon_corrida"):
 		await corre(1)
 		Comandos.roteiro = null

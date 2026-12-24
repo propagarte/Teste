@@ -36,6 +36,11 @@ MATERIAIS = {
     "granito": ("granite_tile", (62, 63, 68), 0, 1.0, .6),
     "tijolo": ("brick_wall_001", (112, 72, 58), 0, 1.0, 1.0),
     "container": ("container_side", (170, 170, 170), 0, .8, .9),
+    # Vale dos Trilhos
+    "brita": ("bicolour_gravel", (116, 110, 101), 0, 1.0, 1.0),
+    "telha_barro": ("clay_roof_tiles", (112, 62, 38), 0, .9, 1.0),
+    "tabua_velha": ("weathered_planks", (104, 90, 76), 0, 1.0, 1.0),
+    "zinco_velho": ("worn_corrugated_iron", (112, 108, 104), 0, 1.0, .9),
 }
 CHAO = ["grama", "pedra_rua", "laje_pedra", "terra", "areia"]
 

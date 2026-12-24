@@ -2,6 +2,8 @@ extends Node
 ## Mixagem: canais "Musica" e "Efeitos", com o show atenuado pela distância do palco.
 
 var _curtos := {}
+var _pontos: Array[AudioStreamPlayer3D] = []
+var _vez := 0
 
 
 func _ready() -> void:
@@ -36,6 +38,26 @@ func toca(nome: String, tom := 1.0, volume := 1.0) -> void:
 	a.pitch_scale = tom
 	a.volume_linear = volume
 	a.play()
+
+
+## Som curto num ponto do mundo, tirado de uma reserva pequena.
+func toca_em(nome: String, pos: Vector3, tom := 1.0, volume := 1.0) -> void:
+	if _pontos.size() < 8:
+		var n := AudioStreamPlayer3D.new()
+		n.bus = "Efeitos"
+		n.unit_size = 9.0
+		n.max_distance = 110.0
+		add_child(n)
+		_pontos.append(n)
+	_vez = (_vez + 1) % _pontos.size()
+	var p := _pontos[_vez]
+	if not _curtos.has("3d_" + nome):
+		_curtos["3d_" + nome] = fluxo(nome)
+	p.stream = _curtos["3d_" + nome]
+	p.position = pos
+	p.pitch_scale = tom
+	p.volume_linear = volume
+	p.play()
 
 
 func continuo(pai: Node, nome: String, canal := "Efeitos") -> AudioStreamPlayer:

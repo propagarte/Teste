@@ -2,91 +2,22 @@
 Coordenadas do Godot (x leste, z sul, y altura). Saídas: terreno.glb, mundo.json, capim.bin e mapas do chão.
 Uso: python mundo.py [--mapa arquivo.png]"""
 import sys, struct
-from comum import *
+from relevo import *
 from PIL import Image
 from scipy import ndimage as ndi
 
 X0, X1, Z0, Z1 = -160.0, 480.0, -480.0, 160.0
 VILA_X = 160.0  # daqui para leste, só o Distrito Neon (z < -172) é visitável
-NEON = (290.0, -300.0, 120.0)  # centro e meia largura do Distrito Neon
 PX = 4  # pixels por metro no mapa de materiais
 W, H = int((X1 - X0) * PX), int((Z1 - Z0) * PX)
 rng = np.random.default_rng(2026)
 TEX = os.path.join(AQUI, "..", "jogo", "texturas")
 
 
-# ---------------------------------------------------------------- ruído
-def _hash(ix, iz, s):
-    h = (ix.astype(np.int64) * 374761393 + iz.astype(np.int64) * 668265263 + s * 1274126177) & 0xFFFFFFFF
-    h = ((h ^ (h >> 13)) * 1103515245) & 0xFFFFFFFF
-    return ((h ^ (h >> 16)) & 0xFFFFFF) / 0xFFFFFF
-
-
-def ruido(x, z, esc, s=0):
-    x, z = np.asarray(x) / esc, np.asarray(z) / esc
-    ix, iz = np.floor(x), np.floor(z)
-    fx, fz = x - ix, z - iz
-    fx, fz = fx ** 3 * (fx * (fx * 6 - 15) + 10), fz ** 3 * (fz * (fz * 6 - 15) + 10)
-    a, b, c, d = _hash(ix, iz, s), _hash(ix + 1, iz, s), _hash(ix, iz + 1, s), _hash(ix + 1, iz + 1, s)
-    return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz
-
-
-def fbm(x, z, esc, o=5, s=0, cristas=False):
-    v, amp, tot = 0, 1, 0
-    for i in range(o):
-        n = ruido(x, z, esc / 2 ** i, s + i * 17)
-        if cristas:
-            n = (1 - np.abs(2 * n - 1)) ** 1.6
-        v = v + n * amp
-        tot += amp
-        amp *= .48
-    return v / tot
-
-
-def suave(a, b, x):
-    t = np.clip((np.asarray(x) - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-# ---------------------------------------------------------------- relevo
-RIO_Z, AGUA_Y = -152.0, -1.7
-
-
-def rio(x):
-    x = np.asarray(x, float)
-    meio = RIO_Z + 5.5 * np.sin(x / 48.0) * suave(12, 60, np.abs(x))
-    larg = 13.5 + np.maximum(0, -x - 125) * .42 + np.maximum(0, x - 470) * .05
-    return meio, larg
-
-
-def altura(x, z):
-    x, z = np.asarray(x, float), np.asarray(z, float)
-    dx, dz = np.maximum(np.abs(x) - 116, 0), np.maximum(np.maximum(z - 112, -402 - z), 0)
-    ex, ez = np.maximum(np.maximum(100 - x, x - 620), 0), np.maximum(np.maximum(z + 172, -560 - z), 0)  # planície do Distrito Neon e da cidade ao fundo
-    d = np.minimum(np.hypot(dx, dz), np.hypot(ex, ez))
-    h = (fbm(x, z, 38, 3, 5) - .5) * .32
-    colina = fbm(x, z, 90, 4, 21)
-    serra = fbm(x, z, 520, 6, 40, True)
-    h = h + suave(0, 75, d) * (2 + 15 * colina) + suave(90, 620, d) * (30 + 210 * serra ** 1.5) * (1 - .35 * suave(1200, 1900, d))
-    m, w = rio(x)
-    r = np.abs(z - m)
-    vale = suave(w * 1.0 + 210, w + 18, r)  # o vale do rio abre a vista para o poente
-    fora = suave(112, 190, np.abs(x))
-    h = h * (1 - .985 * vale * fora)
-    fundo = -5.0
-    marg = suave(w + 4.5, w - 1.5, r)
-    h = h * (1 - marg) + fundo * marg
-    neon = np.maximum(np.abs(x - NEON[0]), np.abs(z - NEON[1]))
-    h = np.where(neon < NEON[2] + 6, np.minimum(h, -.35 + .33 * suave(NEON[2] - 1, NEON[2] + 6, neon)), h)  # o piso do distrito é outro modelo
-    for bx, bz in ((128, -438), (462, -424)):  # morros por onde a via elevada entra e sai
-        h = h + 25 * np.exp(-((x - bx) ** 2 + (z - bz) ** 2) / 900) * suave(NEON[2] + 2, NEON[2] + 26, neon)
-    return h
-
-
 # ---------------------------------------------------------------- traçado
 RUAS = [  # (pontos, largura)
     ([(-104, -29), (104, -29)], 7.0), ([(-104, 35), (104, 35)], 7.0), ([(-33, -104), (-33, 104)], 7.0), ([(33, -104), (33, 104)], 7.0),
-    ([(-92, -104), (92, -104)], 6.5), ([(-100, -126), (100, -126)], 9.0), ([(0, -104), (0, -134)], 8.0), ([(-100, 100), (100, 100)], 6.0),
+    ([(-92, -104), (92, -104)], 6.5), ([(-100, -126), (100, -126)], 9.0), ([(0, -104), (0, -134)], 8.0), ([(-100, 100), (100, 100)], 6.0), ([(-100, -10), (-134, -10), (-166, -7.4)], 6.5),
     ([(-100, -126), (-100, 100)], 6.0), ([(100, -126), (100, 100)], 6.0), ([(0, -170), (0, -214)], 8.0), ([(0, -194), (56, -194), (102, -207), (136, -240), (154, -280), (166, -300), (172, -300)], 8.0)]
 DIM = {"casa_a": (8.4, 9), "casa_b": (10.2, 10), "casa_c": (13, 10), "casa_d": (7, 9.4), "casa_e": (9.6, 9), "casa_f": (14, 11)}
 PAREDE = [(1.0, .985, .95), (1.0, .985, .95), (1.0, .97, .91), (.98, .90, .72), (.93, .78, .66), (.80, .88, .90), (.97, .93, .84), (.86, .90, .80)]
@@ -294,7 +225,7 @@ longe = []
 for _ in range(9000):
     a, R = rng.uniform(0, 2 * math.pi), rng.uniform(150, 620)
     x, z = R * math.cos(a) * .95, -160 + R * math.sin(a) * 1.35
-    if X0 < x < VILA_X and Z0 < z < Z1 or 98 < x < 640 and -600 < z < -118:
+    if X0 < x < VILA_X and Z0 < z < Z1 or 98 < x < 640 and -600 < z < -118 or VALE[0] < x < X0 and VALE[1] < z < VALE[1] + VALE[3]:
         continue
     y = float(altura(x, z))
     if y < 1.2:
@@ -479,7 +410,7 @@ ARCOS = [[0, 5.0, 8, 1.9], [0, 8.5, -19, 1.9], [-33, 7.5, -44, 1.9],
          [-33, 8.5, -86, 1.9], [-23.5, 5.0, -139, 1.9], [0, 0.35, -152, 1.55], [26, 4.5, -148, 1.9], [33, 13.0, -109, 1.9],
          [33, 5.5, -64, 1.9], [38.5, 13.5, -16, 1.9], [40, 19.0, 15, 1.9], [31, 12.0, 40, 1.9], [0, 7.0, 34, 1.9], [-20, 5.5, 13, 1.9]]
 
-mundo = {"limites": [[-150, -430, 300, 580], [110, -430, 312, 262]], "teto": 96, "agua": AGUA_Y, "area": [X0, Z0, X1 - X0, Z1 - Z0], "decolagem": [0, 5, 23, 0], "festival_decolagem": [0, 6, -238, 0],
+mundo = {"limites": [[-150, -430, 300, 580], [110, -430, 312, 262], [-424, -122, 284, 238]], "teto": 96, "agua": AGUA_Y, "area": [X0, Z0, X1 - X0, Z1 - Z0], "decolagem": [0, 5, 23, 0], "festival_decolagem": [0, 6, -238, 0],
          "casas": casas, "objetos": objetos, "arvores": arv, "longe": longe, "postes": postes, "bancos": bancos, "barcos": barcos, "varais": varais, "festival": FEST,
          "gente": gente, "passeio": passeio, "caminhos": caminhos, "capim": {"bloco": BL, "blocos": blocos}, "arcos": ARCOS}
 json.dump(mundo, open(f"{SAIDA}/mundo.json", "w"), separators=(",", ":"), default=float)
@@ -534,39 +465,14 @@ if "--mapa" in sys.argv:
 # ---------------------------------------------------------------- malhas do terreno
 limpa()
 
-
-def grade_terreno(nome, xs, zs, buraco=None, baixa=0.0):
-    X, Z = np.meshgrid(xs, zs)
-    Y = altura(X, Z) - baixa
-    e = .5 if len(xs) < 80 and xs[1] - xs[0] < 5 else 6.0
-    nx, nz = -(altura(X + e, Z) - altura(X - e, Z)) / (2 * e), -(altura(X, Z + e) - altura(X, Z - e)) / (2 * e)
-    N = np.dstack([nx, -nz, np.ones_like(nx)])  # eixos do Blender: (x, -z, y)
-    N /= np.linalg.norm(N, axis=2, keepdims=True)
-    V = np.stack([X, -Z, Y], -1).reshape(-1, 3)
-    a = np.arange(X.size).reshape(X.shape)
-    F = np.stack([a[1:, :-1], a[1:, 1:], a[:-1, 1:], a[:-1, :-1]], -1).reshape(-1, 4)
-    if buraco:
-        cx, cz = (X[1:, 1:] + X[:-1, :-1]).ravel() / 2, (Z[1:, 1:] + Z[:-1, :-1]).ravel() / 2
-        F = F[~((cx > buraco[0]) & (cx < buraco[1]) & (cz > buraco[2]) & (cz < buraco[3]))]
-    me = bpy.data.meshes.new(nome)
-    me.from_pydata(V.tolist(), [], F.tolist())
-    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
-    me.materials.append(bpy.data.materials.get(nome.split("_")[0]) or bpy.data.materials.new(nome.split("_")[0]))
-    me.normals_split_custom_set_from_vertices(N.reshape(-1, 3).tolist())
-    ob = bpy.data.objects.new(nome, me)
-    bpy.context.scene.collection.objects.link(ob)
-    return ob
-
-
 obs = []
 T = 80
 for i, zz in enumerate(np.arange(Z0, Z1, T)):
     for j, xx in enumerate(np.arange(X0, X1, T)):
         obs.append(grade_terreno(f"chao_{i}_{j}", np.linspace(xx, xx + T, 41), np.linspace(zz, zz + T, 41)))
 L = 1900
-xs = np.arange(-L, L + 1, 20.0)
-zs = np.arange(-L - 160, L - 160 + 1, 20.0)
-obs.append(grade_terreno("serra_0", xs, zs, (X0 + 8, X1 - 8, Z0 + 8, Z1 - 8), .9))
+xs, zs = linhas(-L, L, VALE[0] + 8 - 22 * 6, X1 - 8 + 22 * 6), linhas(-L - 160, L - 160, Z0 + 8 - 22 * 6, Z1 - 8 + 22 * 5)
+obs.append(grade_terreno("serra_0", xs, zs, [(X0 + 8, X1 - 8, Z0 + 8, Z1 - 8), (VALE[0] + 8, X0 + 20, VALE[1] + 8, VALE[1] + VALE[3] - 8)], .9))
 m = Malha("terreno")
 bpy.ops.object.select_all(action="DESELECT")
 for o in obs:

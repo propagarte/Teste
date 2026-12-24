@@ -8,12 +8,15 @@ const BR := Color(1, 1, 1, 0.94)
 const FR := Color(1, 1, 1, 0.78)
 const LA := Color(1.0, 0.52, 0.16)
 const AZ := Color(0.20, 0.72, 1.0)
+const OURO := Color(1.0, 0.78, 0.22)
+const VERDE := Color(0.25, 0.92, 0.42)
 const VID := Color(0.03, 0.04, 0.06, 0.38)
 const R_STICK := 92.0
 
 var drone: Drone
 var camera: CameraVoo
 var corrida: Corrida
+var partida: Partida
 var modo := ""
 var limpo := false
 var aviso := ""
@@ -27,6 +30,9 @@ var total_passagens := 0
 var recorde := 0.0
 var mostra_toque := true
 var _t_aviso := 0.0
+var _t_acerto := 0.0
+var _derrubou := false
+var _golpes: Array[Dictionary] = []  ## de onde vieram os últimos tiros recebidos
 var _dedos := {}
 var _botoes: Array[Dictionary] = []
 var _centro_e := Vector2.ZERO
@@ -45,7 +51,7 @@ func _ready() -> void:
 	_f1 = load("res://fontes/barlow-condensed-latin-700-normal.woff2")
 	_f2 = load("res://fontes/barlow-latin-600-normal.woff2")
 	_f3 = load("res://fontes/barlow-condensed-latin-800-normal.woff2")
-	_mapa = Materiais.tex("minimapa")
+	_mapa = Materiais.tex("mapa_geral")
 	resized.connect(_arruma)
 	_arruma()
 
@@ -62,7 +68,24 @@ func _arruma() -> void:
 		{n = "lente_cima", p = Vector2(s.x - 60, s.y * 0.5 - 92), r = 27.0},
 		{n = "solo", p = Vector2(s.x - 60, s.y * 0.5 - 30), r = 27.0},
 		{n = "lente_baixo", p = Vector2(s.x - 60, s.y * 0.5 + 32), r = 27.0},
+		{n = "atirar", p = Vector2(s.x - 344, s.y - 212), r = 52.0, so = "batalha"},
+		{n = "auto", p = Vector2(s.x - 456, s.y - 176), r = 32.0, so = "batalha"},
 	]
+
+
+func _vale(b: Dictionary) -> bool:
+	return not b.has("so") or b.so == modo
+
+
+func acertou(caiu: bool) -> void:
+	_t_acerto = 0.45 if caiu else 0.22
+	_derrubou = caiu
+
+
+func feriu(de: Vector3) -> void:
+	_golpes.append({de = de, t = 1.0})
+	if _golpes.size() > 5:
+		_golpes.pop_front()
 
 
 func diz(t: String, s := "", dur := 2.6) -> void:
@@ -73,6 +96,8 @@ func diz(t: String, s := "", dur := 2.6) -> void:
 
 func solta_tudo() -> void:
 	_dedos.clear()
+	_golpes.clear()
+	Comandos.toque_tiro = false
 	Comandos.toque_esq = Vector2.ZERO
 	Comandos.toque_dir = Vector2.ZERO
 
@@ -82,6 +107,10 @@ func _process(dt: float) -> void:
 		return
 	_t_aviso = maxf(0.0, _t_aviso - dt)
 	_t_alt -= dt
+	_t_acerto = maxf(0.0, _t_acerto - dt)
+	for g in _golpes:
+		g.t -= dt * 1.1
+	_golpes = _golpes.filter(func(g): return g.t > 0.0)
 	if _t_alt <= 0.0 and drone and drone.is_inside_tree():
 		_t_alt = 0.1
 		_alt = maxf(0.0, drone.global_position.y)
@@ -100,8 +129,11 @@ func _input(ev: InputEvent) -> void:
 		if ev.pressed:
 			if not limpo:
 				for b in _botoes:
-					if p.distance_to(b.p) < b.r + 14.0:
+					if _vale(b) and p.distance_to(b.p) < b.r + 14.0:
 						_dedos[ev.index] = {t = "botao", n = b.n}
+						if b.n == "atirar":
+							Comandos.toque_tiro = true
+							return
 						botao.emit(b.n)
 						return
 				if p.distance_to(Vector2(142, 190)) < 86.0:
@@ -121,6 +153,8 @@ func _input(ev: InputEvent) -> void:
 			var s: Dictionary = _dedos.get(ev.index, {})
 			if limpo and s.get("t", "") == "lente" and p.distance_to(s.o) < 14.0:
 				limpo = false
+			if s.get("n", "") == "atirar":
+				Comandos.toque_tiro = false
 			_dedos.erase(ev.index)
 			_eixos()
 	elif ev is InputEventScreenDrag and _dedos.has(ev.index):
@@ -178,6 +212,8 @@ func _draw() -> void:
 		if aviso == "Tela limpa":
 			_aviso(s)
 		return
+	if modo == "batalha" and partida.tipo == "batalha":
+		_combate(s)
 	_telemetria()
 	_bussola(Vector2(s.x * 0.5, 40))
 	_mira(s * 0.5)
@@ -187,7 +223,7 @@ func _draw() -> void:
 		_stick(_centro_e, "esq", ["SOBE", "DESCE"], "LADO" if Config.d.esquema == 0 else "GIRO")
 		_stick(_centro_d, "dir", ["AVANÇA", "RECUA"], "GIRO" if Config.d.esquema == 0 else "LADO")
 	for b in _botoes:
-		if mostra_toque or b.n in ["pausa", "camera", "limpar"]:
+		if _vale(b) and (mostra_toque or b.n in ["pausa", "camera", "limpar"]):
 			_botao(b)
 	_painel_modo(s)
 	if destino != null:
@@ -207,6 +243,9 @@ func _aviso(s: Vector2) -> void:
 	if _t_aviso <= 0.0:
 		return
 	var a := minf(1.0, _t_aviso * 2.0)
+	if modo == "batalha" and grande == "": # na batalha o aviso é discreto: o meio da tela é da mira
+		_txt(_f3, Vector2(s.x * 0.5, 166), aviso + ("" if sub == "" else "   " + sub), 27, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
+		return
 	_txt(_f3, Vector2(s.x * 0.5, s.y * 0.28), aviso, 46, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
 	if sub != "":
 		_txt(_f2, Vector2(s.x * 0.5, s.y * 0.28 + 32), sub, 22, Color(LA, a), HORIZONTAL_ALIGNMENT_CENTER)
@@ -256,7 +295,7 @@ func _mira(c: Vector2) -> void:
 func _minimapa(c: Vector2, r: float) -> void:
 	var p := drone.global_position
 	var esc := 0.75 # px por metro
-	var area := Rect2(-160, -480, 640, 640)
+	var area := Rect2(-480, -480, 960, 640)
 	var pts := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var cs := PackedColorArray()
@@ -278,6 +317,24 @@ func _minimapa(c: Vector2, r: float) -> void:
 		marca.call(corrida.arcos[corrida.atual].p, AZ, 6.0)
 	if destino != null:
 		marca.call(destino, AZ, 6.0)
+	if partida.tipo != "":
+		for t in partida.itens:
+			if t.falta <= 0.0 and Vector2(t.p.x - p.x, t.p.z - p.z).length() * esc < r - 4.0:
+				marca.call(t.p, OURO if modo == "moedas" else VERDE, 3.0)
+		for i in range(1, partida.pilotos.size()):
+			var q := partida.pilotos[i]
+			if q.vivo:
+				marca.call(q.p, Color.BLACK, 6.0)
+				marca.call(q.p, q.cor, 4.5)
+	if modo == "batalha" and partida.tipo != "":
+		var ac := (Vector2(partida.anel_c.x - p.x, partida.anel_c.z - p.z) * esc).rotated(drone.rumo)
+		var ant := Vector2.INF
+		for i in 65:
+			var a := TAU * i / 64.0
+			var q := ac + Vector2(cos(a), sin(a)) * partida.anel_r * esc
+			if ant != Vector2.INF and q.length() < r and ant.length() < r:
+				draw_line(c + ant, c + q, AZ, 2.5, true)
+			ant = q
 	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -10), c + Vector2(7, 8), c + Vector2(0, 4), c + Vector2(-7, 8)]), LA)
 	var no := Vector2(0, -1).rotated(drone.rumo) * r
 	_txt(_f1, c + no + Vector2(0, 6), "N", 17, LA, HORIZONTAL_ALIGNMENT_CENTER)
@@ -323,7 +380,14 @@ func _stick(c: Vector2, lado: String, v: Array, h: String) -> void:
 func _botao(b: Dictionary) -> void:
 	var c: Vector2 = b.p
 	var r: float = b.r
-	var on: bool = (b.n == "precisao" and Comandos.precisao) or (b.n == "solo" and camera.inclinacao < -80.0)
+	var on: bool = (b.n == "precisao" and Comandos.precisao) or (b.n == "solo" and camera.inclinacao < -80.0) or (b.n == "auto" and partida.automatico)
+	if b.n == "atirar":
+		draw_circle(c, r, Color(0.86, 0.10, 0.08, 0.85 if Comandos.atira else 0.55), true, -1.0, true)
+		draw_arc(c, r, 0, TAU, 56, BR, 2.5, true)
+		draw_arc(c, 17, 0, TAU, 40, BR, 2.5, true)
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			draw_line(c + d * 11, c + d * 25, BR, 2.5, true)
+		return
 	draw_circle(c, r, Color(LA, 0.85) if on else Color(0.03, 0.04, 0.06, 0.40), true, -1.0, true)
 	draw_arc(c, r, 0, TAU, 48, Color(1, 1, 1, 0.38), 1.6, true)
 	var k := BR
@@ -342,6 +406,8 @@ func _botao(b: Dictionary) -> void:
 			draw_polyline(PackedVector2Array([c + Vector2(-9, 5), c + Vector2(0, -5), c + Vector2(9, 5)]), k, 3.0, true)
 		"lente_baixo":
 			draw_polyline(PackedVector2Array([c + Vector2(-9, -5), c + Vector2(0, 5), c + Vector2(9, -5)]), k, 3.0, true)
+		"auto":
+			_txt(_f1, c + Vector2(0, 7), "AUTO", 18, k, HORIZONTAL_ALIGNMENT_CENTER)
 		"solo":
 			_txt(_f1, c + Vector2(0, 7), "90°" if not on else "0°", 19, k, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -357,8 +423,105 @@ func _painel_modo(s: Vector2) -> void:
 		if corrida.atual < corrida.arcos.size():
 			var p: Vector3 = corrida.arcos[corrida.atual].p
 			_seta(p, AZ, "", corrida.arcos[corrida.atual].r)
+	elif modo == "moedas" and not partida.pilotos.is_empty():
+		var eu := partida.pilotos[0]
+		var falta := maxf(0.0, Partida.TEMPO_MOEDAS - partida.tempo)
+		_txt(_f3, Vector2(s.x * 0.5, 104), "%d:%02d" % [int(ceilf(falta)) / 60, int(ceilf(falta)) % 60], 40, LA if falta < 10.0 else BR, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(_f2, Vector2(s.x * 0.5, 126), "%dº lugar   %d moedas" % [eu.pos, eu.pontos], 17, FR, HORIZONTAL_ALIGNMENT_CENTER)
+		_placar()
+		var perto := 1e9
+		var qual = null
+		for t in partida.itens:
+			var d: float = eu.p.distance_squared_to(t.p) if t.falta <= 0.0 else 1e9
+			if d < perto:
+				perto = d
+				qual = t.p
+		if qual != null and perto > 9.0:
+			_seta(qual, OURO, "", 0.75)
+	elif modo == "batalha" and not partida.pilotos.is_empty():
+		var falta := partida.anel_falta()
+		_txt(_f3, Vector2(s.x * 0.5, 104), "%d no ar" % partida.vivos(), 40, BR, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(_f2, Vector2(s.x * 0.5, 126), "%s   %s" % ["1 abate" if partida.pilotos[0].abates == 1 else "%d abates" % partida.pilotos[0].abates, "O anel fecha em %d s" % ceili(falta) if falta > 0.0 else ("Anel fechando" if partida.anel_r > Partida.ANEL_MIN else "Anel final")], 17, FR, HORIZONTAL_ALIGNMENT_CENTER)
+		var e: float = partida.pilotos[0].energia
+		var m := Vector2(s.x * 0.5 - 150, s.y - 58)
+		_placa(Rect2(m, Vector2(300, 18)), Color(0.03, 0.04, 0.06, 0.6), 9)
+		if e > 0.0:
+			_placa(Rect2(m + Vector2(3, 3), Vector2(maxf(12.0, 294.0 * e / 100.0), 12)), Color(1.0, 0.22, 0.16) if e < 30.0 else (LA if e < 60.0 else VERDE), 6)
+		_txt(_f1, m + Vector2(0, -8), "ENERGIA", 18, FR)
+		_txt(_f3, m + Vector2(300, -6), str(ceili(e)), 30, BR, HORIZONTAL_ALIGNMENT_RIGHT)
+		if e < 60.0 and e > 0.0: # aponta a carga mais próxima dentro do anel
+			var perto := 1e9
+			var qual = null
+			for t in partida.itens:
+				var d: float = drone.global_position.distance_squared_to(t.p)
+				if t.falta <= 0.0 and d < perto and Partida._plano(t.p, partida.anel_c) < partida.anel_r:
+					perto = d
+					qual = t.p
+			if qual != null:
+				_seta(qual, VERDE, "Carga")
+		if partida.fora_do_anel() and e > 0.0:
+			_txt(_f3, Vector2(s.x * 0.5, s.y * 0.70), "FORA DO ANEL", 40, Color(1.0, 0.30, 0.22), HORIZONTAL_ALIGNMENT_CENTER)
+			_seta(partida.anel_c + Vector3(0, 6, 0), AZ, "Anel")
 	elif modo == "livre":
 		_txt(_f1, Vector2(64, 300), "%d/%d travessias" % [passagens, total_passagens], 20, FR)
+
+
+## Líderes da disputa de moedas; o jogador aparece mesmo fora dos três primeiros.
+func _placar() -> void:
+	var o := partida.pilotos.duplicate()
+	o.sort_custom(func(a, b): return a.pos < b.pos)
+	var y := 306.0
+	for i in o.size():
+		var eu: bool = o[i] == partida.pilotos[0]
+		if i > 2 and not eu:
+			continue
+		if eu:
+			_placa(Rect2(56, y - 20, 190, 27), Color(LA, 0.30), 8)
+		draw_circle(Vector2(92, y - 6), 5, o[i].cor, true, -1.0, true)
+		_txt(_f1, Vector2(64, y), str(o[i].pos), 20, FR)
+		_txt(_f1, Vector2(106, y), o[i].nome, 20, BR)
+		_txt(_f1, Vector2(236, y), str(o[i].pontos), 20, BR, HORIZONTAL_ALIGNMENT_RIGHT)
+		y += 28.0
+
+
+func _na_tela(p: Vector3) -> Vector2:
+	return camera.unproject_position(p) * (size / Vector2(get_viewport_rect().size))
+
+
+## Mira, marcas dos rivais, confirmação de acerto e direção dos tiros recebidos.
+func _combate(s: Vector2) -> void:
+	var eu := drone.global_position
+	for i in range(1, partida.pilotos.size()):
+		var q := partida.pilotos[i]
+		if not q.vivo or camera.is_position_behind(q.p):
+			continue
+		var d: float = eu.distance_to(q.p)
+		if d > 90.0:
+			continue
+		var c := _na_tela(q.p)
+		var topo := c + Vector2(0, -clampf(460.0 / maxf(d, 1.0), 14.0, 90.0))
+		var al := clampf(1.3 - d / 80.0, 0.35, 1.0)
+		if i == partida.mira:
+			var t := clampf(620.0 / d, 20.0, 110.0)
+			for k in 4:
+				var u := Vector2(1 if k % 2 == 0 else -1, 1 if k < 2 else -1)
+				var a := c + u * t
+				draw_polyline(PackedVector2Array([a - Vector2(u.x * t * 0.5, 0), a, a - Vector2(0, u.y * t * 0.5)]), Color(1.0, 0.24, 0.16), 3.0, true)
+			topo = c + Vector2(0, -t - 10)
+			al = 1.0
+			draw_rect(Rect2(topo + Vector2(-32, -4), Vector2(64, 5)), Color(0, 0, 0, 0.5))
+			draw_rect(Rect2(topo + Vector2(-32, -4), Vector2(64.0 * q.energia / 100.0, 5)), Color(1.0, 0.30, 0.20))
+			topo.y -= 6
+		_txt(_f1, topo + Vector2(0, -4), q.nome, 18, Color(q.cor.lerp(Color.WHITE, 0.45), al), HORIZONTAL_ALIGNMENT_CENTER)
+	if _t_acerto > 0.0:
+		var m := _na_tela(partida.pilotos[partida.mira].p) if partida.mira >= 0 and not _derrubou else s * 0.5
+		var cor := Color(1.0, 0.25, 0.18) if _derrubou else BR
+		for u in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			draw_line(m + u * 9, m + u * (24 if _derrubou else 17), cor, 4.0 if _derrubou else 3.0, true)
+	for g in _golpes:
+		var v := Vector2(g.de.x - eu.x, g.de.z - eu.z).rotated(drone.rumo)
+		var a := v.angle()
+		draw_arc(s * 0.5, 190, a - 0.30, a + 0.30, 20, Color(1.0, 0.16, 0.10, 0.85 * minf(1.0, g.t * 1.6)), 11.0, true)
 
 
 ## Marca um ponto do mundo; quando está fora da tela, vira seta na borda.

@@ -12,6 +12,8 @@ var sobe := 0.0
 var giro := 0.0
 var inclina := 0.0
 var precisao := false
+var atira := false
+var toque_tiro := false
 
 var toque_esq := Vector2.ZERO
 var toque_dir := Vector2.ZERO
@@ -61,9 +63,10 @@ func _process(_dt: float) -> void:
 		lado = roteiro.get("lado", 0.0); frente = roteiro.get("frente", 0.0)
 		sobe = roteiro.get("sobe", 0.0); giro = roteiro.get("giro", 0.0)
 		precisao = roteiro.get("precisao", false); inclina = 0.0
+		atira = roteiro.get("atira", false)
 		return
 	if not ativo:
-		lado = 0.0; frente = 0.0; sobe = 0.0; giro = 0.0; inclina = 0.0; precisao = false
+		lado = 0.0; frente = 0.0; sobe = 0.0; giro = 0.0; inclina = 0.0; precisao = false; atira = false
 		return
 	var b := eixos_brutos()
 	var tecla := func(a: Key, c: Key) -> float: return float(Input.is_physical_key_pressed(c)) - float(Input.is_physical_key_pressed(a))
@@ -79,6 +82,7 @@ func _process(_dt: float) -> void:
 	if controle >= 0:
 		inclina += float(Input.is_joy_button_pressed(controle, JOY_BUTTON_DPAD_UP)) - float(Input.is_joy_button_pressed(controle, JOY_BUTTON_DPAD_DOWN))
 	precisao = precisao_toque or Input.is_physical_key_pressed(KEY_SHIFT) or _eixo(JOY_AXIS_TRIGGER_LEFT) > 0.4
+	atira = toque_tiro or Input.is_physical_key_pressed(KEY_SPACE) or _eixo(JOY_AXIS_TRIGGER_RIGHT) > 0.4
 
 
 func _unhandled_input(ev: InputEvent) -> void:

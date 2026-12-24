@@ -62,6 +62,29 @@ const CENAS := {
 	"neon_longe": {p = Vector3(70, 34, -246), r = -PI / 2 + 0.2, fpv = true, inc = -4.0},
 	"neon_estrada": {p = Vector3(128, 9, -244), r = -PI / 2 - 0.45, fpv = false, inc = 3.0},
 	"neon_corrida": {p = Vector3(232, 5.0, -302), r = -1.35, fpv = false, modo = "corrida", pista = 1, arco = 2},
+	"vale": {p = Vector3(-236, 10.8, 3), r = PI, fpv = false, inc = 2.0},
+	"vale_alto": {p = Vector3(-215, 40, -40), r = PI - 0.75, fpv = true, inc = -18.0},
+	"vale_plataforma": {livre = Vector3(-224, 9.4, 37.4), alvo = Vector3(-246, 8.8, 39.0), p = Vector3(-236, 14, 20), r = 0.0, fpv = false},
+	"vale_trem": {p = Vector3(-262, 12, 10), r = PI, fpv = false, segue = "vale", de = Vector3(-9, 1.2, 8.5), hud = false},
+	"vale_fumaca": {p = Vector3(-262, 12, 10), r = PI, fpv = false, segue = "vale", s = 10.0, v = 8.0, de = Vector3(-15, 3.0, 15), hud = false},
+	"vale_pluma": {p = Vector3(-262, 12, 10), r = PI, fpv = false, segue = "vale", s = 16.0, v = 8.0, quadros = 32, de = Vector3(-30, 6.0, 26), hud = false},
+	"vale_viaduto": {p = Vector3(-312, 5.5, 74), r = -0.15, fpv = false, inc = 6.0, trem = -48.0},
+	"vale_oficina": {p = Vector3(-364, 9.5, 54), r = PI / 2, fpv = false, inc = 2.0},
+	"vale_rua": {p = Vector3(-214, 9.0, -6), r = PI / 2, fpv = false, inc = 3.0},
+	"vale_tunel": {p = Vector3(-352, 9.4, -87), r = PI / 2, fpv = false, inc = 3.0},
+	"vale_pontilhao": {p = Vector3(-317, 3.0, 16), r = 0.0, fpv = false, inc = 3.0},
+	"vale_noite": {p = Vector3(-236, 10.8, 3), r = PI, fpv = false, inc = 2.0, luz = 2},
+	"vale_chega": {p = Vector3(-160, 18, -14), r = PI / 2 + 0.25, fpv = false, inc = -6.0},
+	"moedas": {disputa = "moedas", regiao = 3, seg = 14.0},
+	"batalha": {disputa = "batalha", regiao = 0, seg = 22.0},
+	"batalha_neon": {disputa = "batalha", regiao = 2, seg = 30.0},
+	"batalha_acao": {disputa = "batalha", regiao = 0, seg = 18.0, acao = true},
+	"explosao": {disputa = "batalha", regiao = 0, seg = 1.0, boom = 2},
+	"explosao2": {disputa = "batalha", regiao = 0, seg = 1.0, boom = 5},
+	"moeda_perto": {disputa = "moedas", regiao = 3, seg = 1.0, perto = true},
+	"t_moedas": {menu = "moedas"},
+	"t_batalha": {menu = "batalha"},
+	"fim_partida": {menu = "fim", resultado = true},
 	"pistas": {menu = "pistas"},
 	"mapa": {p = Vector3(0, 5, 23), r = 0.0, fpv = true, painel = "mapa"},
 	"pausa": {p = Vector3(0, 5, 23), r = 0.0, fpv = false, painel = "pausa"},
@@ -106,13 +129,18 @@ func _ready() -> void:
 			Config.muda("modelo", c.get("modelo", 0))
 		if c.has("menu"):
 			j.menu()
-			if c.menu != "menu":
+			if c.has("resultado"):
+				j.tela.resultado({tipo = "batalha", arena = "Vila do Sol", pos = 2, venceu = false, pontos = 0, abates = 3, tempo = 96.0, antes = 1, vitorias = 1,
+					tabela = [["Gavião", 2], ["Você", 3], ["Trovão", 1], ["Faísca", 1], ["Corisco", 0], ["Zumbido", 0], ["Libélula", 0], ["Beija-Flor", 0]].map(func(q): return {nome = q[0], abates = q[1], pontos = 0, eu = q[0] == "Você"})})
+			elif c.menu != "menu":
 				j.tela.abre(c.menu)
 			get_viewport().disable_3d = true
 			for i in 8:
 				await get_tree().process_frame
 			get_viewport().disable_3d = false
 			await get_tree().process_frame
+		elif c.has("disputa"):
+			await _disputa(j, c)
 		else:
 			j.comeca("livre")
 			j.camera.fpv = c.fpv
@@ -148,6 +176,19 @@ func _ready() -> void:
 				var q: Node3D = j.mundo.get(c.segue)._trem[1].no
 				j.camera.drone = null
 				j.hud.visible = false
+				if c.segue == "vale": # um pouco antes de parar na estação, com a fumaça já formada
+					var va: Vale = j.mundo.vale
+					va._s = va._para_em + c.get("s", -14.0)
+					Engine.max_physics_steps_per_frame = 60
+					get_viewport().disable_3d = false # partículas só andam em quadros desenhados
+					va._v = c.get("v", 5.0)
+					va._parado = 0.0
+					va._partiu = c.has("s")
+					va._fumaca.amount_ratio = 1.0
+					va._fumaca.preprocess = 3.5
+					va._fumaca.restart()
+					for i in c.get("quadros", 4): # com FPS=8, cada quadro vale no máximo 0,1 s para as partículas
+						await get_tree().process_frame
 				j.camera.global_position = q.global_position + Vector3(0, 11.5 if c.segue == "neon" else 1.5, 0) + c.de
 				j.camera.look_at(q.global_position + Vector3(0, 11.0 if c.segue == "neon" else 1.5, 0))
 				j.camera.fov = 50.0
@@ -172,3 +213,63 @@ func _ready() -> void:
 			RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 			RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
 	get_tree().quit()
+
+
+## Deixa a partida correr sem desenhar e fotografa um momento em que há um rival à frente.
+func _disputa(j: Node3D, c: Dictionary) -> void:
+	get_viewport().disable_3d = true
+	j._pediu(c.disputa, c.regiao)
+	j.camera.fpv = false
+	j.camera.aplica_visao()
+	var pa: Partida = j.partida
+	while not pa.correndo:
+		await get_tree().process_frame
+	Comandos.roteiro = {}
+	while pa.correndo and pa.tempo < c.seg:
+		pa.pilotos[0].energia = 72.0
+		await get_tree().process_frame
+	var melhor := 1e9
+	var alvo := Vector3.ZERO
+	for i in range(1, 8):
+		var q := pa.pilotos[i]
+		if q.vivo and q.p.distance_to(pa.anel_c) < melhor:
+			melhor = q.p.distance_to(pa.anel_c)
+			alvo = q.p
+	var a: AStar3D = pa._grafo(c.regiao)
+	var de := a.get_point_position(a.get_closest_point(alvo + (pa.anel_c - alvo).normalized() * 13.0 + Vector3(0, 1, 0)))
+	j.drone.coloca(de, atan2(de.x - alvo.x, de.z - alvo.z))
+	j.camera.aplica_visao()
+	for i in 4:
+		await get_tree().process_frame
+	get_viewport().disable_3d = false
+	if c.has("perto"):
+		var m := 1e9
+		for t in pa.itens:
+			if t.falta <= 0.0 and t.p.y < 14.0 and t.p.z < 16.0 and pa._livre(t.p, t.p + Vector3(0.9, 0.9, 6.0)) and t.p.distance_to(Vector3(-236, 9, 12)) < m:
+				m = t.p.distance_to(Vector3(-236, 9, 12))
+				alvo = t.p
+		j.drone.coloca(alvo + Vector3(0.9, 0.2, 3.6), 0.25)
+		j.camera.aplica_visao()
+	if c.has("acao"): # um rival explodindo, outro trocando tiros
+		var b := Basis(Vector3.UP, j.drone.rumo)
+		var o: Vector3 = j.drone.global_position
+		for k in [[1, Vector3(-2.6, 1.0, -8.5)], [2, Vector3(4.6, 2.4, -15)], [3, Vector3(1.2, 1.6, -9.0)]]:
+			pa.pilotos[k[0]].no.coloca(o + b * k[1], j.drone.rumo + PI + k[0] * 0.5)
+			pa.pilotos[k[0]].p = o + b * k[1]
+			pa.pilotos[k[0]].t_ia = 9.0
+		pa._fere(3, 200.0, 0)
+		for k in 3:
+			pa._dispara(0, o + b * Vector3(-0.2 - 0.6 * k, 0.1 + 0.2 * k, -1.5 - 1.8 * k), (b * Vector3(-0.3, 0.12, -1)).normalized())
+			pa._dispara(2, o + b * Vector3(4.4 - 0.9 * k, 2.3 - 0.4 * k, -13.0 + 2.6 * k), (b * Vector3(-0.32, -0.16, 1)).normalized())
+		j.hud.feriu(o + b * Vector3(4.6, 0, -15))
+		pa.correndo = false
+	if c.has("boom"):
+		j.drone.coloca(Vector3(-33, 9, -52), 0.0)
+		j.camera.aplica_visao()
+		pa.correndo = false
+		await get_tree().process_frame
+		pa._ex.explode(Vector3(-32, 9.6, -61))
+		for i in c.boom - 1:
+			await get_tree().process_frame
+	for i in (2 if c.has("acao") else 1):
+		await get_tree().process_frame

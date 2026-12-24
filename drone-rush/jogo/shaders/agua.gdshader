@@ -6,6 +6,8 @@ uniform sampler2D t_onda : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D t_luz : filter_linear, repeat_disable;
 uniform sampler2D t_ruido : filter_linear_mipmap, repeat_enable;
 uniform vec4 area = vec4(-160.0, -480.0, 640.0, 640.0);
+uniform sampler2D t_luz2 : filter_linear, repeat_disable; // Vale dos Trilhos
+uniform vec4 area2 = vec4(-480.0, -200.0, 320.0, 360.0);
 varying vec3 mundo;
 
 void vertex() {
@@ -27,6 +29,8 @@ void fragment() {
 	vec2 q = (p - area.xy) / area.zw;
 	float dentro = step(0.0, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
 	float prof = mix(3.3, texture(t_luz, q).b * 5.0, dentro);
+	vec2 q2 = (p - area2.xy) / area2.zw;
+	prof = mix(prof, texture(t_luz2, q2).b * 5.0, step(0.0, min(min(q2.x, q2.y), min(1.0 - q2.x, 1.0 - q2.y))));
 	float raso = exp(-prof * 1.1);
 	vec3 cor = mix(vec3(0.006, 0.030, 0.034), vec3(0.085, 0.115, 0.075), raso);
 	float r = texture(t_ruido, p * 0.16 + n * 0.12 + t * 0.012).g;

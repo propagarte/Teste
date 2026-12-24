@@ -258,6 +258,8 @@ func prepara() -> void:
 	_telas.menu = _tela_menu()
 	_telas.hangar = _tela_hangar()
 	_telas.pistas = _tela_pistas()
+	_telas.moedas = _tela_partidas("moedas")
+	_telas.batalha = _tela_partidas("batalha")
 	_telas.ajustes = _tela_ajustes()
 	_telas.relatorio = _tela_relatorio()
 	_telas.mapa = _tela_mapa()
@@ -280,7 +282,7 @@ func _tela_menu() -> Control:
 	v.custom_minimum_size.x = 430
 	c.add_child(v)
 	v.add_child(_rot("DRONE RUSH", 96, TXT, _f_t))
-	var s := _rot("Vila do Sol, Festival Aurora e Distrito Neon", 23, FRA)
+	var s := _rot("Vila do Sol, Festival Aurora, Distrito Neon e Vale dos Trilhos", 23, FRA)
 	v.add_child(s)
 	var e := Control.new()
 	e.custom_minimum_size.y = 22
@@ -288,10 +290,16 @@ func _tela_menu() -> Control:
 	var a := _principal(_bt("Voo livre", func(): pediu.emit("modo", "livre"), 34, 74))
 	a.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	v.add_child(a)
-	for q in [["Corrida", func(): abre("pistas")], ["Treinamento", func(): pediu.emit("modo", "treino")]]:
-		var b := _bt(q[0], q[1], 30, 64)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		v.add_child(b)
+	for par in [[["Corrida", func(): abre("pistas")], ["Treinamento", func(): pediu.emit("modo", "treino")]], [["Moedas", func(): abre("moedas")], ["Battle Royale", func(): abre("batalha")]]]:
+		var lp := _linha(10)
+		for q in par:
+			var b := _bt(q[0], q[1], 29, 66)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.size_flags_horizontal = SIZE_EXPAND_FILL
+			b.size_flags_stretch_ratio = 1.0
+			b.custom_minimum_size.x = 210
+			lp.add_child(b)
+		v.add_child(lp)
 	var h := _linha(10)
 	for q in [["Hangar", "hangar"], ["Ajustes", "ajustes"]]:
 		var b := _bt(q[0], func(): abre(q[1]), 26, 58)
@@ -327,6 +335,39 @@ func _tela_pistas() -> Control:
 			var x = Config.d.recordes.get(q.id)
 			r.text = "%s   Recorde %s" % [q.sobre, Hud.relogio(x.tempo)] if x else "%s   Ainda sem recorde" % q.sobre)
 	v.add_child(_bt("Voltar", volta, 24, 56))
+	return c
+
+
+## Escolha da região para as partidas contra os sete pilotos virtuais.
+func _tela_partidas(tipo: String) -> Control:
+	var c := _tela()
+	c.add_child(_sombra_esq(980))
+	var v := _coluna(8)
+	v.position = Vector2(96, 44)
+	v.custom_minimum_size.x = 560
+	c.add_child(v)
+	v.add_child(_rot("Moedas" if tipo == "moedas" else "Battle Royale", 66, TXT, _f_t))
+	var t := _rot("90 segundos contra sete pilotos. Cada moeda volta depois de 7 segundos; vence quem juntar mais." if tipo == "moedas"
+		else "Oito drones num anel que encolhe. Quatro acertos derrubam um rival e as cargas verdes devolvem energia.", 20, FRA)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x = 560
+	v.add_child(t)
+	for i in Partida.lista().size():
+		var q: Dictionary = Partida.lista()[i]
+		var b := _bt(q.nome, func(): pediu.emit(tipo, i), 30, 60)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if i == 0:
+			_principal(b)
+		v.add_child(b)
+		var r := _rot("", 19, FRA)
+		v.add_child(r)
+		_atualizar.append(func():
+			var x := int(Config.d.partidas.get("%s:%s" % [tipo, q.nome], 0))
+			var e := "Ainda sem recorde" if tipo == "moedas" else "Ainda sem vitória"
+			if x > 0:
+				e = "Seu melhor: %d moedas" % x if tipo == "moedas" else ("1 vitória" if x == 1 else "%d vitórias" % x)
+			r.text = "%s   %s" % [q.sobre, e])
+	v.add_child(_bt("Voltar", volta, 24, 54))
 	return c
 
 
@@ -450,9 +491,10 @@ func _aba_controles() -> Control:
 	_teste = Control.new()
 	_teste.custom_minimum_size = Vector2(480, 220)
 	_teste.draw.connect(_desenha_teste)
+	q[2].add_child(_opcoes("Tiro automático com alvo na mira (Battle Royale)", ["Desligado", "No toque", "Sempre"], "tiro_auto"))
 	q[2].add_child(_rot("Teste do controle", 19, FRA))
 	q[2].add_child(_teste)
-	var l := _rot("Controle Bluetooth: X câmera, Y reposicionar, cruz vertical inclina a lente, cruz esquerda aponta para o chão, LT precisão, RB limpa a tela, Start pausa.", 18, FRA)
+	var l := _rot("Controle Bluetooth: X câmera, Y reposicionar, cruz vertical inclina a lente, cruz esquerda aponta para o chão, LT precisão, RT atira, RB limpa a tela, Start pausa.", 18, FRA)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 480
 	q[2].add_child(l)
@@ -557,10 +599,10 @@ func _tela_mapa() -> Control:
 	var h := _linha(36)
 	v.add_child(h)
 	var m := TextureRect.new()
-	m.texture = Materiais.tex("minimapa")
+	m.texture = Materiais.tex("mapa_geral")
 	m.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	m.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	m.custom_minimum_size = Vector2(490, 490)
+	m.custom_minimum_size = Vector2(690, 460)
 	m.name = "mapa"
 	m.draw.connect(_desenha_mapa.bind(m))
 	h.add_child(m)
@@ -569,6 +611,8 @@ func _tela_mapa() -> Control:
 	h.add_child(l)
 	for i in lugares.size():
 		var q: Dictionary = lugares[i]
+		if q.has("so_corrida"):
+			continue
 		var li := _linha(10)
 		var n := _rot("%d  %s" % [i + 1, q.nome], 25, TXT, _f_b)
 		n.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -584,10 +628,12 @@ var pos_drone := Vector3.ZERO
 var rumo_drone := 0.0
 
 func _desenha_mapa(m: TextureRect) -> void:
-	var esc := m.size.y / 640.0
-	var o := Vector2((m.size.x - 640.0 * esc) * 0.5, 0)
-	var ponto := func(p: Vector3) -> Vector2: return o + Vector2(p.x + 160.0, p.z + 480.0) * esc
+	var esc := minf(m.size.x / 960.0, m.size.y / 640.0)
+	var o := (m.size - Vector2(960, 640) * esc) * 0.5
+	var ponto := func(p: Vector3) -> Vector2: return o + Vector2(p.x + 480.0, p.z + 480.0) * esc
 	for i in lugares.size():
+		if lugares[i].has("so_corrida"):
+			continue
 		var p: Vector2 = ponto.call(lugares[i].p)
 		m.draw_circle(p, 13, Color(0.04, 0.05, 0.07, 0.9), true, -1.0, true)
 		m.draw_string(_f_b, p + Vector2(-5, 7), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TXT)
@@ -617,6 +663,8 @@ func _tela_pausa() -> Control:
 				pediu.emit(q[1], null), 26, 58)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		v.add_child(b)
+		if q[1] == "reposicionar":
+			c.visibility_changed.connect(func(): b.disabled = Partida.em_batalha)
 	return c
 
 
@@ -635,12 +683,39 @@ func _tela_fim() -> Control:
 	a.name = "bis"
 	v.add_child(a)
 	v.add_child(_bt("Voltar ao menu", func(): pediu.emit("menu", null), 26, 58))
+	var g := GridContainer.new()
+	g.name = "tabela"
+	g.columns = 3
+	g.position = Vector2(640, 150)
+	g.add_theme_constant_override("h_separation", 26)
+	g.add_theme_constant_override("v_separation", 12)
+	c.add_child(g)
 	return c
 
 
 func resultado(r: Dictionary) -> void:
 	var v: Control = _telas.fim.get_child(1)
-	if r.has("treino"):
+	var g: GridContainer = _telas.fim.get_node("tabela")
+	for x in g.get_children():
+		x.queue_free()
+	if r.has("tabela"):
+		var moedas: bool = r.tipo == "moedas"
+		v.get_node("titulo").text = "%s, %s" % ["Moedas" if moedas else "Battle Royale", r.arena]
+		v.get_node("tempo").text = "Vitória" if r.venceu else "%dº lugar" % r.pos
+		v.get_node("tempo").add_theme_font_size_override("font_size", 104)
+		v.get_node("dif").text = "%d moedas" % r.pontos if moedas else "%s em %d s" % ["1 abate" if r.abates == 1 else "%d abates" % r.abates, roundi(r.tempo)]
+		v.get_node("centros").text = ("Seu novo melhor" if r.recorde else "Seu melhor: %d moedas" % r.antes) if moedas else ("Vitórias aqui: %d" % r.vitorias)
+		v.get_node("eco").text = ""
+		v.get_node("bis").text = "Jogar de novo"
+		for i in r.tabela.size():
+			var q: Dictionary = r.tabela[i]
+			var cor := LA if q.eu else TXT
+			g.add_child(_rot("%d" % (i + 1), 27, FRA, _f_b))
+			var n := _rot(q.nome, 27, cor, _f_b)
+			n.custom_minimum_size.x = 190
+			g.add_child(n)
+			g.add_child(_rot(str(q.pontos) if moedas else ("%d abate" % q.abates if q.abates == 1 else "%d abates" % q.abates), 27, cor, _f_b))
+	elif r.has("treino"):
 		v.get_node("titulo").text = "Treinamento concluído"
 		v.get_node("tempo").text = "Pronto para voar"
 		v.get_node("dif").text = "Os seis exercícios estão feitos."

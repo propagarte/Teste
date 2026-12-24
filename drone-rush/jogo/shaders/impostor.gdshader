@@ -13,7 +13,7 @@ void vertex() {
 	vec3 m = o + (r * VERTEX.x + vec3(0.0, 1.0, 0.0) * VERTEX.y) * e;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(m, 1.0)).xyz;
 	NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(f, 0.0)).xyz);
-	UV = (UV + vec2(mod(INSTANCE_CUSTOM.x, 2.0), 1.0 - floor(INSTANCE_CUSTOM.x * 0.5))) * 0.5;
+	UV = (UV + vec2(mod(INSTANCE_CUSTOM.x, 3.0), 1.0 - floor((INSTANCE_CUSTOM.x + 0.5) / 3.0))) * vec2(1.0 / 3.0, 0.5); // três colunas, duas linhas
 	tom = INSTANCE_CUSTOM.y;
 }
 
@@ -27,5 +27,5 @@ void fragment() {
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.35;
 	ALPHA_ANTIALIASING_EDGE = 0.25;
-	ALPHA_TEXTURE_COORDINATE = UV * 1024.0;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(1536.0, 1024.0);
 }

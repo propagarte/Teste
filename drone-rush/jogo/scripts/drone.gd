@@ -7,6 +7,8 @@ signal bateu(forca: float)
 const V_LIVRE := 16.0
 const V_TREINO := 9.0
 const V_PRECISAO := 4.0
+const TETO := 96.0
+const LIMITES: Array[Rect2] = [Rect2(-150, -430, 300, 580), Rect2(110, -430, 312, 262), Rect2(-424, -122, 284, 238)] ## Vila e Festival; estrada e Distrito Neon; Vale dos Trilhos (x, z)
 
 var vmax := V_LIVRE
 var ativo := false
@@ -15,8 +17,8 @@ var vel := Vector3.ZERO
 var acel := Vector3.ZERO
 var giro_vel := 0.0
 var pousado := false
-var limites: Array[Rect2] = [Rect2(-150, -430, 300, 580), Rect2(110, -430, 312, 262)] ## Vila e Festival; estrada e Distrito Neon (x, z)
-var teto := 96.0
+var limites := LIMITES ## as partidas usam um trecho só
+var teto := TETO
 var fora := false
 var modelo: Node3D
 var gimbal: Node3D
@@ -62,9 +64,9 @@ func _ready() -> void:
 
 
 ## Junta as peças do modelo escolhido no hangar. `dono` guarda as referências das hélices (nulo para vitrines simples).
-static func monta_modelo(dono: Drone = null) -> Node3D:
+static func monta_modelo(dono: Drone = null, qual := -1, cor = null) -> Node3D:
 	var r := Node3D.new()
-	var id: String = Config.MODELOS[Config.d.modelo].id
+	var id: String = Config.MODELOS[qual if qual >= 0 else Config.d.modelo].id
 	var pos: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/drone_%s.json" % id)).pontos
 	var malha := func(n: String) -> MeshInstance3D:
 		var cena: Node = (load("res://modelos/%s.glb" % n) as PackedScene).instantiate()
@@ -135,7 +137,7 @@ static func monta_modelo(dono: Drone = null) -> Node3D:
 			r.add_child(eixo)
 			if dono:
 				dono._chamas.append(eixo)
-	Drone.pinta(r, Config.cor_drone())
+	Drone.pinta(r, cor if cor != null else Config.cor_drone())
 	return r
 
 

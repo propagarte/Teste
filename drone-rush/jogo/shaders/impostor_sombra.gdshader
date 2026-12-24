@@ -10,7 +10,7 @@ void vertex() {
 	vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), f));
 	vec3 m = o + (r * VERTEX.x + vec3(0.0, 1.0, 0.0) * VERTEX.y) * e;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(m, 1.0)).xyz;
-	UV = (UV + vec2(mod(INSTANCE_CUSTOM.x, 2.0), 1.0 - floor(INSTANCE_CUSTOM.x * 0.5))) * 0.5;
+	UV = (UV + vec2(mod(INSTANCE_CUSTOM.x, 3.0), 1.0 - floor((INSTANCE_CUSTOM.x + 0.5) / 3.0))) * vec2(1.0 / 3.0, 0.5); // três colunas, duas linhas
 }
 
 void fragment() {

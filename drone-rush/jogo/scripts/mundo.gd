@@ -10,6 +10,7 @@ var interiores: Array[Dictionary] = [] ## {inv: Transform3D, caixa: AABB}
 var construcoes := 0                   ## quantas construções podem ser atravessadas
 var festival: Festival
 var neon: Neon
+var vale: Vale
 var pai: Node3D = self                 ## onde entram as próximas peças
 var _pecas := {}
 var _estatico: StaticBody3D
@@ -27,7 +28,7 @@ var _t_luz := 0.0
 var _vagas: Array[Dictionary] = []     # lâmpada real -> qual ponto de luz ela representa agora
 var _quer: Array = []
 var _forca_lamp := 1.0
-var _id_viaduto := -1
+var _ids_viaduto := {}
 var _casas_perto: Array[MeshInstance3D] = []
 var _casas_longe: Array[MeshInstance3D] = []
 var _casas_distantes: Array[MeshInstance3D] = []
@@ -98,15 +99,16 @@ func poe(nome: String, t: Transform3D, parede := Color.WHITE, tinta := Color(0.0
 		_sombra(m, p, t)
 	if p.forma and "barro" in p.nomes:
 		_de_longe(m, p, t, [parede, tinta, lampada])
-	var direto: bool = nome in ["ponte", "portal", "palco", "neon_portico"] or nome == "neon_viaduto"
+	var trechos: bool = nome in ["neon_viaduto", "vale_viaduto"] # vários trechos iguais contam como um viaduto só
+	var direto: bool = trechos or nome in ["ponte", "portal", "palco", "neon_portico", "vale_passarela", "vale_pontilhao"]
 	var lst: Array = p.dados.get("vaos", [])
 	if lst.size() > 1 or direto:
 		var id := construcoes
-		if nome == "neon_viaduto": # vários trechos iguais contam como um viaduto só
-			if _id_viaduto < 0:
-				_id_viaduto = id
+		if trechos:
+			if not _ids_viaduto.has(nome):
+				_ids_viaduto[nome] = id
 				construcoes += 1
-			id = _id_viaduto
+			id = _ids_viaduto[nome]
 		else:
 			construcoes += 1
 		for v in lst:
@@ -245,6 +247,8 @@ func monta() -> void:
 	# só o que anda no passo da física (carros, trens, drones) é interpolado; o resto é posto direto na imagem
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	d = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/mundo.json"))
+	vale = Vale.new()
+	vale.junta(self)
 	_estatico = StaticBody3D.new()
 	_estatico.name = "Estatico"
 	add_child(_estatico)
@@ -274,6 +278,8 @@ func monta() -> void:
 	neon = Neon.new()
 	add_child(neon)
 	await neon.monta(self)
+	add_child(vale)
+	await vale.monta()
 	await _passo(0.97, "Acendendo as luzes")
 	_pool_luzes()
 	Sons.no_espaco(self, "agua", Vector3(0, 1.5, -2), 2.2, 34.0)
@@ -313,6 +319,8 @@ func _terreno() -> void:
 	ma.shader = load("res://shaders/agua.gdshader")
 	ma.set_shader_parameter("t_onda", Materiais.tex("agua_normal"))
 	ma.set_shader_parameter("t_luz", Materiais.tex("chao_luz"))
+	ma.set_shader_parameter("t_luz2", Materiais.tex("vale_luz"))
+	ma.set_shader_parameter("area2", vale.area())
 	ma.set_shader_parameter("t_ruido", Materiais.tex("ruido"))
 	agua.material_override = ma
 	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -367,10 +375,12 @@ func _mobiliario() -> void:
 	var b := peca("banco")
 	var tb: Array = []
 	for q in d.bancos:
-		var tr := giro(q[2], Vector3(q[0], 0.0, q[1]))
+		var tr := giro(q[2], Vector3(q[0], q[3] if q.size() > 3 else 0.0, q[1]))
 		tb.append(tr)
 		_forma(b.forma, tr)
-	multi(b.malha, tb).visibility_range_end = 220.0
+	var tbv := tb.filter(func(t): return t.origin.x < -160.0)
+	for lista: Array in [tb.filter(func(t): return t.origin.x >= -160.0), tbv]:
+		multi(b.malha, lista).visibility_range_end = 220.0
 	for i in d.barcos.size():
 		var q: Array = d.barcos[i]
 		var m := poe(q[0], giro(q[3], Vector3(q[1], d.agua + 0.32, q[2])), [Color(0.95, 0.92, 0.85), Color(0.85, 0.15, 0.1), Color(0.95, 0.75, 0.15)][i % 3],
@@ -395,7 +405,7 @@ func _mobiliario() -> void:
 
 func _arvores() -> void:
 	var esc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/impostores.json"))
-	var ordem := ["arvore_a", "arvore_b", "ipe", "palmeira_b"]
+	var ordem := ["arvore_a", "arvore_b", "ipe", "palmeira_b", "araucaria", "araucaria_b"]
 	var grupos := {}
 	var troncos := {}
 	for a in d.arvores:
@@ -478,6 +488,11 @@ func _prepara_capim() -> void:
 	_capim_dados = FileAccess.get_file_as_bytes("res://modelos/capim.bin")
 	for b in d.capim.blocos:
 		_capim_blocos[Vector2i(int(b[0]), int(b[1]))] = Vector2i(int(b[2]), int(b[3]))
+	# o capim do Vale vem depois do da Vila, no mesmo pacote de dados
+	var ja := _capim_dados.size() / 8
+	_capim_dados.append_array(FileAccess.get_file_as_bytes("res://modelos/vale_capim.bin"))
+	for b in vale.d.capim:
+		_capim_blocos[Vector2i(int(b[0]), int(b[1]))] = Vector2i(int(b[2]) + ja, int(b[3]))
 	_capim_malha = [peca("capim").malha, peca("capim_longe").malha]
 
 
@@ -513,6 +528,8 @@ func _faz_capim(ch: Vector2i, nivel: int, dens: float) -> MultiMeshInstance3D:
 	var m := MultiMeshInstance3D.new()
 	m.multimesh = mm
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ch.x < -160:
+		m.material_override = vale.capim()
 	add_child(m)
 	return m
 
@@ -548,6 +565,7 @@ func atualiza(cam: Vector3, dt: float, tudo := false) -> void:
 		_capim_vivos[f[0]] = [_faz_capim(f[0], f[1], nv.densidade), f[1]]
 		n += 1
 	neon.atualiza(cam, dt)
+	vale.atualiza(cam, dt)
 	_segue_luzes(cam, dt, tudo)
 	var t := Time.get_ticks_msec() * 0.001
 	for b: Node3D in get_tree().get_nodes_in_group("barcos"):
