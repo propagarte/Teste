@@ -347,19 +347,45 @@ def m_serra(q):
     return s.fim(s.pbr(cor=c, rug=1.0, esp=.1, normal=s.relevo(copa, 5.0, 1.0)), (.03, .045, .015))
 
 
-def m_agua(q=None, escala=1.0, cor=(.004, .022, .026), fundo=.25):
-    """Água de verdade: reflexo de Fresnel sobre um corpo escuro que absorve; ondas em três escalas."""
+class Aguas:
+    """Duas camadas de ondas (vento e marola fina) que os materiais de água leem; atualiza(t) avança o mar."""
+    vento, forca, cor, mares, ims = 6.5, 1.0, (.004, .024, .030), None, None
+
+    @classmethod
+    def cria(s):
+        from oceano import Mar
+        s.mares = [Mar(83.0, 1024, s.vento, 205, (0, 9), 3, s.forca), Mar(11.3, 1024, s.vento, 215, (6, 400), 4, s.forca * 1.15)]
+        s.ims = []
+        for i, m in enumerate(s.mares):
+            im = bpy.data.images.new(f"onda{i}", m.n, m.n, alpha=False, float_buffer=True); im.colorspace_settings.name = "Non-Color"; s.ims.append(im)
+        s.atualiza(0.0)
+
+    @classmethod
+    def atualiza(s, t):
+        if not s.ims:
+            return
+        for m, im in zip(s.mares, s.ims):
+            x, y, h = m.normais(t); a = np.ones((m.n, m.n, 4), "f4"); a[..., 0], a[..., 1], a[..., 2] = x, y, h
+            im.pixels.foreach_set(a.ravel()); im.update()
+
+
+def m_agua(q=None):
+    """Água de verdade: reflexo de Fresnel sobre um corpo escuro que absorve, com ondas de um espectro físico."""
     s = No("agua")
-    pos = s.pos(); x = s.sep(pos)
-    tempo = s.n("Value"); tempo.name = "tempo"; tempo.label = "tempo"
-    h = None
-    for esc, forca, vx, vy, est in ((.16, .55, .7, .4, 1.6), (.55, .22, -.5, .8, 1.9), (2.1, .055, .9, -.6, 1.4), (7.0, .010, -.7, -.9, 1.2)):
-        d = s.xyz(s.mat("ADD", x[0], s.mat("MULTIPLY", tempo.outputs[0], vx)), s.mat("MULTIPLY", s.mat("ADD", x[1], s.mat("MULTIPLY", tempo.outputs[0], vy)), est), s.mat("MULTIPLY", tempo.outputs[0], .35))
-        r = s.mat("MULTIPLY", s.ruido(d, esc / escala, 2.5, .5), forca * escala)
-        h = r if h is None else s.mat("ADD", h, r)
-    n = s.relevo(h, 1.0, 1.0)
-    corpo = s.pbr(cor=cor, rug=.04, ior=1.333, normal=n, esp=.5)
-    return s.fim(corpo, (.01, .03, .035))
+    if not Aguas.ims:
+        Aguas.cria()
+    pos = s.pos(); som = None
+    for im, m, ang in zip(Aguas.ims, Aguas.mares, (0.0, .6)):
+        r = s.n("VectorRotate", rotation_type="Z_AXIS"); s.liga(pos, r.inputs[0]); r.inputs["Angle"].default_value = ang
+        x = s.n("TexImage", interpolation="Linear"); x.image = im; s.liga(s.vet("SCALE", r.outputs[0], 1 / m.L), x.inputs[0])
+        b = s.n("VectorRotate", rotation_type="Z_AXIS"); s.liga(s.vet("MULTIPLY", x.outputs[0], (1, 1, 0)), b.inputs[0]); b.inputs["Angle"].default_value = -ang
+        som = b.outputs[0] if som is None else s.vet("ADD", som, b.outputs[0])
+        if ang == 0:
+            alto = s.sep(x.outputs[0])[2]
+    n = s.vet("NORMALIZE", s.vet("SUBTRACT", (0, 0, 1), som))
+    esp = s.faixa(s.mat("ADD", alto, s.mat("MULTIPLY", s.mat("SUBTRACT", s.ruido(pos, 1.6, 8), .5), .9)), .62, .95)
+    c = s.mix(s.mat("MULTIPLY", esp, .55), Aguas.cor, (.55, .60, .62))
+    return s.fim(s.pbr(cor=c, rug=.05, ior=1.333, normal=n), (.01, .03, .035))
 
 
 def m_folhagem(q):
@@ -542,7 +568,38 @@ def m_arco(q):
     return s.fim(s.emissao(s.attr("cor", "OBJECT")["Color"], 26.0))
 
 
-FEITOS = dict(superficie=m_superficie, padrao=m_padrao, vidro=m_vidro, chao=m_chao, serra=m_serra, agua=m_agua, folhagem=m_folhagem, container=m_container, lataria=m_lataria,
+class Telao:
+    im = None
+
+    @classmethod
+    def atualiza(s, b, modo=2):
+        """Desenha o quadro do telão na batida b (as mesmas animações do jogo)."""
+        if not s.im:
+            return
+        w, h = s.im.size; x, y = np.meshgrid((np.arange(w) + .5) / w, (np.arange(h) + .5) / h)
+        px, py = (x - .5) * 2.4, y - .5; r, a = np.hypot(px, py), np.arctan2(py, px); ss = lambda e0, e1, v: (lambda q: q * q * (3 - 2 * q))(np.clip((v - e0) / (e1 - e0), 0, 1))
+        if modo == 2:
+            o = np.sin(r * 26 - b * 6.283) * .5 + .5; pet = np.sin(a * 6 + b * .8) * .5 + .5
+            c = np.stack([np.full_like(r, 1.0), .45 + (.05 - .45) * pet, .05 + .40 * pet], -1) * (o ** 5)[..., None] + np.array([.05, .75, 1.0]) * ((1 - o) ** 9 * (.4 + pet))[..., None]
+            c *= ((.55 + .7 * math.exp(-(b % 1) * 3.5)) * (1 - ss(.2, 1.35, r)))[..., None]
+        else:
+            py2 = y - .46; r = np.hypot(px, py2); k = ss(.35, 1.0, y)[..., None]; c = np.array([.95, .22, .38]) * (1 - k) + np.array([.10, .03, .30]) * k
+            sol_ = (1 - ss(.305, .315, r)) * (np.sin(py2 * 70 + b * .8) + .35 + py2 * 7 > 0); g = np.clip(y * 1.4 - .1, 0, 1)[..., None]
+            c = c * (1 - sol_[..., None]) + sol_[..., None] * (np.array([1.0, .24, .40]) * (1 - g) + np.array([1.0, .85, .25]) * g); c += np.array([1.0, .35, .3]) * (np.exp(-r * 4) * .4)[..., None]
+            m = y < .34; z = .10 / (np.maximum(.34 - y, 0) + .012); gx, gy = (x - .5) * z * 9, z * 3 + b * .72; q = lambda v: ss(0, .10, .10 - np.abs(np.abs(v % 1 - .5) - .40).clip(0, .10))
+            li = np.maximum(q(gx), q(gy)) * ss(0, .25, .39 - y); c[m] = (np.array([.03, .01, .12]) + np.array([.07, .84, .88]) * li[..., None])[m]
+        f = np.ones((h, w, 4), "f4"); f[..., :3] = c; s.im.pixels.foreach_set(f.ravel()); s.im.update()
+
+
+def m_telao(q):
+    s = No("telao")
+    if not Telao.im:
+        Telao.im = bpy.data.images.new("telao", 704, 288, alpha=False, float_buffer=True); Telao.im.colorspace_settings.name = "Non-Color"; Telao.atualiza(0.0)
+    uv = s.uv(); x = s.n("TexImage", interpolation="Linear"); x.image = Telao.im; s.liga(uv, x.inputs[0])
+    return s.fim(s.emissao(x.outputs[0], 5.5))
+
+
+FEITOS = dict(telao=m_telao, superficie=m_superficie, padrao=m_padrao, vidro=m_vidro, chao=m_chao, serra=m_serra, agua=m_agua, folhagem=m_folhagem, container=m_container, lataria=m_lataria,
               letreiro_neon=m_emite_textura, painel_led=m_emite_textura, tubo_neon=m_tubo, vitrine=m_vitrine, chao_neon=m_chao_neon, janela_trem=m_janela_trem, bandeira=m_bandeira, led=m_led, arco=m_arco)
 
 
@@ -664,6 +721,7 @@ def faz_malha(nome, ss, mats):
 # ------------------------------------------------------------------ céu, câmera e render
 
 def zera():
+    Aguas.ims = None; Telao.im = None
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _imgs.clear()
 

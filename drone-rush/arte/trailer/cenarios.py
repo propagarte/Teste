@@ -4,17 +4,17 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
-import cena as K, natureza_hd as N
+import cena as K, natureza_hd as N, predios, gente as G
 
 P = K.P
-SHP = {"pessoa", "pessoa_cabelo", "pessoa_longe", "pessoa_ponto", "pessoa_sombra", "pessoa_fone", "impostor", "capim", "feixe", "chama", "facho_chao", "vapor", "tiro", "anel", "arco", "helice", "telao", "gaivota", "esteira", "item", "maquina", "folhagem_nada"}
+SHP = {"pessoa", "pessoa_cabelo", "pessoa_longe", "pessoa_ponto", "pessoa_sombra", "pessoa_fone", "impostor", "capim", "feixe", "chama", "facho_chao", "vapor", "tiro", "anel", "arco", "helice", "gaivota", "esteira", "item", "maquina", "folhagem_nada"}
 ARV = {"arvore_a", "arvore_b", "ipe", "arbusto", "arbusto_flor", "araucaria", "araucaria_b"}
 W = None
 
 
 def abre():
     global W
-    N.solta()
+    N.solta(); predios.solta(); G.solta()
     W = K.Mundo(K.DADOS + "/cena")
     return W
 
@@ -57,6 +57,9 @@ def mundo(caminho, raio=170, raio_arv=320, tira=(), so=None, arvores_hd=70, extr
                     N.poe(jac(), col, p, g, e * .44)
                 else:
                     N.poe(ilh(), col, p - Vector((0, 0, .1)), g, e * 2.1)
+            continue
+        if "fachada" in sh:
+            predios.poe(W, n, col, f)
             continue
         solo = "chao" in sh or "serra" in sh or "agua" in sh or "chao_neon" in sh
         obs = W.poe(n, col, None if solo else f)
@@ -185,9 +188,27 @@ def grama(solo, col, caminho, raio=22, por_m2=14, limite=.55, seca=False, nome="
 CORES = [(.90, .16, .05), (.02, .02, .022), (.78, .80, .82), (.03, .20, .62), (.86, .52, .04), (.30, .05, .42)]
 
 
+def disco(r, z):
+    """Hélice em alta rotação: um disco quase transparente, mais denso perto do cubo."""
+    n = 48; a = np.linspace(0, 6.2832, n, endpoint=False); rs = np.array([.12, .35, .6, .85, 1.0]) * r
+    v = np.concatenate([np.stack([q * np.cos(a), q * np.sin(a), np.full(n, z)], 1) for q in rs]); f = []
+    for k in range(4):
+        for i in range(n):
+            j = (i + 1) % n; f.append((k * n + i, (k + 1) * n + i, (k + 1) * n + j)); f.append((k * n + i, (k + 1) * n + j, k * n + j))
+    m = bpy.data.materials.get("disco_helice")
+    if not m:
+        s = K.No("disco_helice"); x = s.sep(s.n("TexCoord").outputs["Object"]); ra = s.mat("SQRT", s.mat("ADD", s.mat("MULTIPLY", x[0], x[0]), s.mat("MULTIPLY", x[1], x[1])))
+        an = s.mat("ARCTAN2", x[1], x[0]); faixa = s.mat("ADD", .75, s.mat("MULTIPLY", s.mat("SINE", s.mat("MULTIPLY", an, 2.0)), .45))
+        al = s.mat("MULTIPLY", s.faixa(ra, .015, .13, .30, .07, False), faixa)
+        m = s.fim(s.mescla(al, s.n("BsdfTransparent").outputs[0], s.pbr(cor=(.05, .05, .055), rug=.35, esp=.6)))
+    return K.faz_malha("disco", [dict(v=v.astype("f4"), f=np.array(f))], [m])
+
+
 class Drone:
     """Um dos cinco modelos do jogo, com chanfros, pintura e hélices girando em borrão."""
     NOS = dict(corpo="@Node3D@7481/@Node3D@7537/@Node3D@7536", raio="@Node3D@7481/@Node3D@7503/@Node3D@7502", flecha="@Node3D@7481/@Node3D@7514/@Node3D@7513", cometa="@Node3D@7481/@Node3D@7492/@Node3D@7491", vortice="@Node3D@7481/@Node3D@7525/@Node3D@7524")
+
+    TINTA = dict(corpo=(1.0, .30, .06), raio=(.06, .36, .95), cometa=(.92, .13, .11), vortice=(.47, .16, .86), flecha=(.96, .64, .06))
 
     def __init__(s, qual, col, idx=1, esc=1.0, giro=True):
         s.o = bpy.data.objects.new(f"drone_{qual}", None); col.objects.link(s.o); s.o.pass_index = 0
@@ -201,10 +222,17 @@ class Drone:
                 L = np.array(M); ob.matrix_basis = Matrix(L)
                 for p in ("cor_parede", "cor_tinta"):
                     if p in n:
-                        ob[p] = [float(x) for x in K.lin(n[p])]
+                        ob[p] = [float(x) for x in K.lin(s.TINTA[qual] if p == "cor_tinta" else n[p])]
                 if n["peca"] == "drone_helice":
                     s.helices.append(ob)
         s.esc = esc
+        if giro:
+            for h in s.helices:
+                v = np.empty(len(h.data.vertices) * 3, "f4"); h.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3)
+                r = float(np.hypot(v[:, 0], v[:, 1]).max()); z = float(np.median(v[np.hypot(v[:, 0], v[:, 1]) > r * .5, 2]))
+                d = bpy.data.objects.new("disco", disco(r, z)); col.objects.link(d); d.parent = s.o; d.matrix_basis = h.matrix_basis.copy(); d.pass_index = idx
+                d.visible_shadow = False; bpy.data.objects.remove(h)
+            s.helices = []
 
     def pos(s, m, t=0.0, rpm=0):
         s.o.matrix_world = m @ Matrix.Scale(s.esc, 4)
@@ -216,3 +244,95 @@ class Drone:
 def atitude(p, rumo, arfa=0.0, rola=0.0):
     """Matriz de um drone: posição, rumo (graus, 0 = norte/-z do jogo, positivo para a esquerda), arfagem e rolagem."""
     return Matrix.Translation(Vector(p)) @ Matrix.Rotation(math.radians(rumo), 4, "Z") @ Matrix.Rotation(math.radians(arfa), 4, "X") @ Matrix.Rotation(math.radians(rola), 4, "Y")
+
+
+# ------------------------------------------------------------------ o show
+
+GC = np.array(K.C), np.array(K.CI)
+
+
+def banda(col, t0=0.0):
+    """Os cinco músicos com os instrumentos presos aos ossos."""
+    l = json.load(open(f"{K.JOGO}/modelos/palco.json"))["pontos"]["artistas"]; T0 = np.eye(4); T0[:3, 3] = (0, 0, -352); obs = []
+    cores = dict(voz=((.80, .10, .14), (.05, .05, .06)), guitarra=((.10, .10, .12), (.11, .13, .20)), baixo=((.90, .88, .82), (.18, .24, .36)), bateria=((.08, .09, .11), (.25, .26, .28)), teclado=((.95, .66, .16), (.05, .05, .06)))
+    pecas = {}
+    for n in W.nos:
+        if n["peca"].startswith("inst_"):
+            pecas.setdefault(n["peca"], n)
+    for nome, p in l.items():
+        A = np.array(Matrix.Rotation(p[3], 4, "Y")); A[:3, 3] = p[:3]; A = T0 @ A; f = (t0 * .25 * 2.08) % 1
+        o = bpy.data.objects.new(nome, G.malha(nome, 0, f)); o.matrix_world = Matrix(GC[0] @ A @ GC[1]); col.objects.link(o)
+        o["cima"] = [min(1.0, x * 1.6) for x in K.lin(cores[nome][0])]; o["baixo"] = [min(1.0, x * 2.2) for x in K.lin(cores[nome][1])]
+        d = G.dados(nome); fr = int(f * 48) % 48; obs.append(o)
+        for q in d["presos"]:
+            B = np.eye(4); B[:3] = d["M"][fr][q["osso"]]; X = np.eye(4); X[:3] = np.array(q["m"]).reshape(3, 4); n = pecas[q["peca"]]
+            i = bpy.data.objects.new(q["peca"], W.malha(n["malha"], n["mats"])); i.matrix_world = Matrix(GC[0] @ A @ B @ X @ GC[1]); col.objects.link(i); obs.append(i)
+    return obs
+
+
+def plateia(col, perto, raio, grupos=60, extra=0):
+    """O público do festival, em grupos que pulam e balançam com fases diferentes (ids 100 em diante)."""
+    d = json.load(open(f"{K.JOGO}/modelos/mundo.json"))["gente"]; rg = np.random.default_rng(8); n = 0; f = dentro(perto, raio); f1 = dentro(perto, 26)
+    for a, x, z, ang, e in d:
+        p = P(x, 0, z)
+        if not f(p):
+            continue
+        a = int(a) if a in (0, 1, 2, 3, 4, 5) else 5
+        G.poe(col, p, ang, e, G.PUBLICO[rg.integers(10)], a, rg.integers(0, 8) / 8, rg, 0 if f1(p) else 1, 100 + int(rg.integers(grupos))); n += 1
+    return n
+
+
+def pulo(t, g, bpm=125):
+    """Movimento de um grupo: salto e balanço (matriz afim aplicada à pose parada)."""
+    r = np.random.default_rng(g); f, k, b = r.random(), r.uniform(.05, .26) if r.random() < .6 else .02, t * bpm / 60
+    m = Matrix.Identity(4); m[2][3] = k * abs(math.sin(math.pi * (b + f * .25))) ; m[0][2] = .035 * math.sin(math.pi * b * .5 + f * 6.28); m[1][2] = .025 * math.sin(math.pi * b + f * 3)
+    return m
+
+
+# ------------------------------------------------------------------ gente, moedas e arcos
+
+class Povo:
+    """Pessoas paradas, conversando ou sentadas, com o gesto avançando no tempo."""
+
+    def __init__(s, col, lista, perto, raio, y=0.0, semente=4, longe_de=0.0):
+        rg = np.random.default_rng(semente); f = dentro(perto, raio); s.p = []; g = dentro(perto, longe_de) if longe_de else None
+        for q in lista:
+            a, x, z, ang, e = q[:5]; p = P(x, q[5] if len(q) > 5 else y, z)
+            if not f(p) or (g and g(p)):
+                continue
+            n = G.PUBLICO[rg.integers(10)]; fs = rg.random(); o = G.poe(col, p, ang, e, n, int(a), fs, rg, 0); s.p.append((o, n, int(a), fs))
+
+    def anda(s, t):
+        for o, n, a, f in s.p:
+            o.data = G.malha(n, a, (f + t * .22) % 1, 0)
+
+
+def glb(nome, mat=None):
+    antes = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f"{K.JOGO}/modelos/{nome}.glb"); novos = [o for o in bpy.data.objects if o not in antes]
+    m = next(o for o in novos if o.type == "MESH"); me = m.data
+    for o in novos:
+        bpy.data.objects.remove(o)
+    if mat:
+        me.materials.clear(); me.materials.append(mat); me.polygons.foreach_set("material_index", np.zeros(len(me.polygons), "i4"))
+    return me
+
+
+def ouro():
+    s = K.No("ouro"); pos = s.n("TexCoord").outputs["Object"]; r = s.ruido(pos, 9.0, 8)
+    return s.fim(s.pbr(cor=(1.0, .62, .16), met=1.0, rug=s.faixa(r, .3, .75, .10, .34), normal=s.relevo(s.ruido(pos, 60.0, 6), .0008, .4), emi=(1.0, .55, .10), forca=.10))
+
+
+def arco_luz(col, p, r, frente, cor, forca=16.0, t=.055):
+    """Arco da corrida: anel de luz com carcaça escura. frente: direção de passagem (Blender)."""
+    def toro(R, a, m, n=96, k=14):
+        u, v = np.meshgrid(np.linspace(0, 6.2832, n, endpoint=False), np.linspace(0, 6.2832, k, endpoint=False), indexing="ij")
+        x = np.stack([(R + a * np.cos(v)) * np.cos(u), (R + a * np.cos(v)) * np.sin(u), a * np.sin(v)], -1).reshape(-1, 3); i = np.arange(n * k).reshape(n, k); a_, b, c, d = i, np.roll(i, -1, 0), np.roll(np.roll(i, -1, 0), -1, 1), np.roll(i, -1, 1)
+        f = np.concatenate([np.stack([a_, b, c], -1).reshape(-1, 3), np.stack([a_, c, d], -1).reshape(-1, 3)]); return K.faz_malha("toro", [dict(v=x.astype("f4"), f=f)], [m])
+    ch = "luz_arco_%.2f_%.2f_%.2f" % cor; m = bpy.data.materials.get(ch)
+    if not m:
+        s = K.No(ch); m = s.fim(s.emissao(cor, forca)); m["acende"] = 1
+        s = K.No("carcaca"); s.fim(s.pbr(cor=(.02, .02, .022), rug=.35, met=.7))
+    c = [m for m in bpy.data.materials if m.name.startswith("carcaca")][0]; q = Vector(frente).to_track_quat("Z", "Y").to_matrix().to_4x4(); obs = []
+    for me in (toro(r, t, m), toro(r + t * 1.5, t * 1.25, c)):
+        o = bpy.data.objects.new("arco", me); o.matrix_world = Matrix.Translation(Vector(p)) @ q; col.objects.link(o); obs.append(o)
+    return obs

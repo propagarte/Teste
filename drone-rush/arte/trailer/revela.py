@@ -52,6 +52,21 @@ def leva(k, cam, f, objs, lado, xa, xb, desl=(0, 0)):
     return z, u, v
 
 
+Q.feixe.argtypes = [F4, F4, ci, ci, I4, I4, cf, F4, F4, F4, cf, cf, cf, F4, F4, ci, cf]
+Q.particulas.argtypes = [F4, F4, ci, ci, I4, I4, F4, ci, F4, ci, cf]
+_ru = None
+
+
+def luzes(cor, z, cam, f, lista, t, k=1.0):
+    global _ru
+    from PIL import Image
+    if _ru is None:
+        _ru = np.ascontiguousarray(np.asarray(Image.open(f"{DADOS}/ph/ruido.png").resize((512, 512)))[..., 2].astype("f4") / 255)
+    n = len(cor); xa, xb = faixas(n); m = np.ascontiguousarray(np.array(cam)[:3].astype("f4"))
+    for o, d, r0, tg, al, c, g in lista:
+        Q.feixe(cor, z, n, n, xa, xb, f, m, np.array(o, "f4"), np.array(d, "f4"), r0, tg, al, np.array(c, "f4") * g * k, _ru, 512, t)
+
+
 def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5):
     """estado(t) -> (matriz da câmera, lente, {id: matriz}). Devolve cor linear e profundidade."""
     xa, xb = faixas(lado)
@@ -119,6 +134,9 @@ def prova(arq, P, saida, lado=None):
     k = Chave(arq, P); lado = lado or int(k.w / 1.035) // 4 * 4
     cam, lente = k.cam, k.m["lente"] * 1.035
     c, z, n = quadro(k, None, k.t, lambda t: (cam, lente, k.objs), lado, 1)
+    if P.get("feixes"):
+        import tomadas
+        luzes(c, z, cam, lente / 36 * lado, tomadas.feixes(k.t), k.t, P["feixes"])
     Image.fromarray((acaba(c, z, P, 0, lado) >> 8).astype("u1")).save(saida)
 
 

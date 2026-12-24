@@ -43,7 +43,7 @@ def mascara():
         for sy in (-1, 1):
             i = len(v); v += [(sx * a, sy * a, -z), (sx * meio * 1.1, sy * a, -z), (sx * meio * 1.1, sy * meio * 1.1, -z), (sx * a, sy * meio * 1.1, -z)]; f.append((i, i + 1, i + 2, i + 3))
     me = bpy.data.meshes.new("mascara"); me.from_pydata(v, [], f); me.materials.append(mat)
-    o = bpy.data.objects.new("mascara", me); s.collection.objects.link(o); o.parent = cam
+    o = bpy.data.objects.new("mascara", me); s.collection.objects.link(o); o.parent = cam; o.pass_index = 255
     for k in ("diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
         setattr(o, "visible_" + k, False)
     return o
@@ -107,12 +107,13 @@ def main():
         t1 = time.time()
         if "anima" in T:
             T["anima"](t, T)
+        K.Aguas.atualiza(t)
         m = poe_camera(T["cam"](t, T))
         tmp = f"{K.DADOS}/tmp_{nome}_{os.getpid()}.exr"
         s.render.filepath = tmp
         bpy.ops.render.render(write_still=True)
         cor, z, i = le_exr(tmp); os.remove(tmp)
-        objs = {str(o.pass_index): np.array(o.matrix_world).tolist() for o in bpy.data.objects if o.pass_index}
+        objs = {str(o.pass_index): np.array(o.matrix_world).tolist() for o in bpy.data.objects if 0 < o.pass_index < 100}
         meta = dict(t=t, cam=np.array(m).tolist(), lente=s.camera.data.lens, objs=objs, lado=cor.shape[0])
         saida = saida.replace(".exr", ".npz")
         np.savez(saida + ".tmp.npz", cor=np.clip(cor, 0, 6e4).astype("f2"), z=np.minimum(z, 1e5).astype("f4"), id=(np.zeros(z.shape, "u1") if i is None else np.rint(i).astype("u1")), meta=json.dumps(meta))

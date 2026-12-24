@@ -59,7 +59,7 @@ void leva(const float *z, const unsigned char *id, const unsigned char *q, int w
 	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
 		int i = y * w + x; float d = z[i], a = (x + .5f) * d, b = (y + .5f) * d; const float *k = m + 12 * id[i];
 		float zz = k[8] * a + k[9] * b + k[10] * d + k[11];
-		if (zz < .02f) { pt[i].z = -1; continue; }
+		if (zz < .02f || id[i] == 255) { pt[i].z = -1; continue; } // 255: anteparo dos cantos
 		float r = 1.f / zz;
 		pt[i].x = (k[0] * a + k[1] * b + k[2] * d + k[3]) * r; pt[i].y = (k[4] * a + k[5] * b + k[6] * d + k[7]) * r; pt[i].z = zz;
 	}
@@ -208,5 +208,44 @@ void nevoa(float *c, const float *z, int w, int h, float f, const float *m, floa
 		t = expf(-MIN(t, 20.f));
 		float mu = d[0] * sol[0] + d[1] * sol[1] + d[2] * sol[2], fa = (1 - g * g) / powf(1 + g * g - 2 * g * mu, 1.5f) * .25f;
 		for (int q = 0; q < 3; q++) c[3 * i + q] = c[3 * i + q] * t + (ar[q] + cs[q] * fa) * (1 - t);
+	}
+}
+
+// feixe de luz na fumaça: luz espalhada ao longo de um cone. o, a: origem e direção (mundo); m: câmera->mundo 3x4
+void feixe(float *c, const float *z, int W, int H, const int *xa, const int *xb, float f, const float *m, const float *o, const float *a, float r0, float tg, float alc, const float *cor, const float *ru, int N, float t) {
+	#pragma omp parallel for schedule(dynamic, 16)
+	for (int y = 0; y < H; y++) for (int x = xa[y]; x < xb[y]; x++) {
+		float u = (x + .5f - W * .5f) / f, v = -(y + .5f - H * .5f) / f, l = sqrtf(u * u + v * v + 1), d[3], w[3];
+		for (int q = 0; q < 3; q++) { d[q] = (m[4 * q] * u + m[4 * q + 1] * v - m[4 * q + 2]) / l; w[q] = m[4 * q + 3] - o[q]; }
+		float b = d[0] * a[0] + d[1] * a[1] + d[2] * a[2], dw = d[0] * w[0] + d[1] * w[1] + d[2] * w[2], aw = a[0] * w[0] + a[1] * w[1] + a[2] * w[2], den = MAX(1 - b * b, .02f);
+		float s = (aw - b * dw) / den, k = (b * aw - dw) / den; // pontos mais próximos: s no feixe, k no raio
+		if (s <= 0) { s = 0; k = -dw; } if (s > alc) { s = alc; k = b * alc - dw; }
+		if (k < 0) { k = 0; s = MIN(MAX(aw, 0), alc); }
+		float zr = z[y * W + x] * l; if (k > zr) { k = zr; s = MIN(MAX(aw + b * k, 0), alc); }
+		float p[3], e = 0; for (int q = 0; q < 3; q++) { p[q] = w[q] + d[q] * k; float g = p[q] - a[q] * s; e += g * g; }
+		float r = r0 + s * tg, g = e / (r * r); if (g > 6) continue;
+		float i = expf(-2.2f * g) / r * (r0 + .25f) / sqrtf(den) * expf(-s / (alc * .55f)) * MIN(1.f, (alc - s) / (alc * .3f)) * MIN(1.f, k / 3.f);
+		float nx = (o[0] + a[0] * s) * .045f + t * .021f + p[2] * .06f, ny = (o[1] + a[1] * s) * .045f + p[2] * .08f + t * .013f; nx -= floorf(nx); ny -= floorf(ny);
+		int ix = (int)(nx * N) % N, iy = (int)(ny * N) % N; i *= .45f + 1.3f * ru[iy * N + ix];
+		for (int q = 0; q < 3; q++) c[3 * (y * W + x) + q] += cor[q] * i;
+	}
+}
+
+// partículas: imagem (cor pré-multiplicada + alfa) virada para a câmera. p = {x, y, prof, raio, giro, r, g, b, alfa, soma, qual}
+void particulas(float *c, const float *z, int W, int H, const int *xa, const int *xb, const float *tex, int T, const float *p, int n, float mole) {
+	#pragma omp parallel for schedule(dynamic, 8)
+	for (int fy = 0; fy < H; fy += 32) for (int i = 0; i < n; i++) {
+		const float *q = p + 11 * i; if (q[2] <= .05f) continue;
+		float r = q[3]; int y0 = MAX(fy, (int)(q[1] - r)), y1 = MIN(MIN(fy + 32, H), (int)(q[1] + r) + 1); if (y0 >= y1) continue;
+		float cs = cosf(q[4]) / r, sn = sinf(q[4]) / r; const float *tx = tex + (long)q[10] * T * T * 4;
+		for (int y = y0; y < y1; y++) for (int x = MAX(xa[y], (int)(q[0] - r)); x < MIN(xb[y], (int)(q[0] + r) + 1); x++) {
+			float dx = x + .5f - q[0], dy = y + .5f - q[1], u = (dx * cs + dy * sn) * .5f + .5f, v = (-dx * sn + dy * cs) * .5f + .5f;
+			if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
+			float a = MIN(MAX((z[y * W + x] - q[2]) / mole + 1.f, 0), 1); if (a <= 0) continue;
+			float X = u * T - .5f, Y = v * T - .5f; int ix = (int)floorf(X), iy = (int)floorf(Y); float fx = X - ix, fyy = Y - iy, s[4] = {0, 0, 0, 0};
+			for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) { int a_ = ix + k, b_ = iy + j; if (a_ < 0 || b_ < 0 || a_ >= T || b_ >= T) continue; const float *e = tx + 4 * (b_ * T + a_); float w = (k ? fx : 1 - fx) * (j ? fyy : 1 - fyy); for (int g = 0; g < 4; g++) s[g] += w * e[g]; }
+			float al = MIN(1.f, s[3] * q[8] * a); float *o = c + 3 * (y * W + x);
+			for (int g = 0; g < 3; g++) o[g] = o[g] * (1 - al * (1 - q[9])) + s[g] * q[5 + g] * q[8] * a;
+		}
 	}
 }
