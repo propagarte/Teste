@@ -86,7 +86,7 @@ def compoe(img, nome, n, fm, frente=None):
     for q in TEXTOS.get(nome, []):
         if not (q["a"] - 1 <= n <= q["b"] + 1):
             continue
-        a = np.zeros((h, w), "f4"); sb = np.zeros((h // 4, w // 4), "f4"); ss = (-.3, -.15, 0, .15, .3) if n - q["a"] < 26 or q["b"] - n < 7 else (0,)
+        a = np.zeros((h, w), "f4"); sb = np.zeros((h // 4, w // 4), "f4"); ss = np.linspace(-.25, .25, 15) if n - q["a"] < 26 or q["b"] - n < 7 else (0,)
         for parte in (0, 1):  # o título passa por trás do que está na frente; a frase fica sempre inteira
             b = np.zeros((h, w), "f4")
             for s in ss:
