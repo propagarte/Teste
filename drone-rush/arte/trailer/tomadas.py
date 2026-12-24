@@ -148,7 +148,7 @@ def na_tela(c, nx, ny, dist):
 
 def anima_vale(t, T):
     T["pai"].matrix_world = Matrix.Translation((trem_x(t + .9), 0, 0)); anda_rodas(t + .9, T)
-    p = na_tela(cam_vale(t, T), -.27 + .045 * t + .03 * math.sin(t * 1.3), .10 + .05 * math.sin(t * .9), 3.6 + .5 * math.sin(t * .8))
+    p = na_tela(cam_vale(t, T), -.36 + .035 * t + .03 * math.sin(t * 1.3), .10 + .05 * math.sin(t * .9), 3.6 + .5 * math.sin(t * .8))
     T["drone"].pos(C.atitude(p, 90 + 12 * math.sin(t * .7), -12, 9 * math.sin(t * 1.4)), t, 5200)
 
 
@@ -438,8 +438,8 @@ def anima_moedas(t, T):
 
 
 def cam_moedas(t, T):
-    p, q = FILA(t - .30), FILA(t + 1.2)
-    return dict(de=P(p[0], p[1] + .55, p[2] + .9) + treme(t, .015), para=P(q[0], q[1] + .1, q[2]), lente=27, rola=3 * math.sin(t * 1.4))
+    p, a, b = FILA(t - .29), FILA(t + .12), FILA(t + 1.1); q = a * .58 + b * .42
+    return dict(de=P(p[0], p[1] + .60, p[2] + .55) + treme(t, .015), para=P(q[0], q[1] + .16, q[2]), lente=27, rola=3 * math.sin(t * 1.4))
 
 
 T["moedas"] = dict(dur=84, passo=5, monta=monta_moedas, cam=cam_moedas, anima=anima_moedas)
@@ -513,7 +513,11 @@ def monta_final(T):
     cam = [P(*p) for p in ((264, 0, 404), (300, 0, 410), (330, 0, 420))]
     col, _ = C.mundo(cam, 150, 500, arvores_hd=30); C.longe(col, cam, 60, 1100, 1)
     K.ceu_do_dia("kloppenheim_06", 176, 1.0, .80, 9.0); K.sol(176, 6.8, 5.5, (1.0, .52, .24), .7)
-    T["ds"] = [C.Drone(q, col, i + 1, 1.9) for i, q in enumerate(ORDEM)]
+    T["ds"] = [C.Drone(q, col, i + 1, 1.75) for i, q in enumerate(ORDEM)]
+    c0 = P(325, 0, 418)
+    for o in bpy.data.objects:  # morros distantes fora do reflexo: na água rasante eles formavam uma borda reta
+        if o.type == "MESH" and o.data.vertices and min((o.matrix_world @ Vector(q) - c0).length for q in o.bound_box) > 160:
+            o.visible_glossy = False
 
 
 def cam_final(t, T):
@@ -524,12 +528,12 @@ def cam_final(t, T):
 
 def anima_final(t, T):
     """Os cinco modelos passam pela câmera, formam um arco no contraluz e viram de frente."""
-    c = cam_final(t, T); vaga = (0, -1, 1, -2, 2)
+    c = cam_final(t, T); vaga = (0, -1, 1, -2, 2); fx, fy, fd = (0, .27, .45), (-.30, -.225, -.325), (5.0, 6.3, 6.6)
     for i, d in enumerate(T["ds"]):
-        v = vaga[i]; k = min(max((t - .05 - .22 * i) / 2.3, 0), 1); k = 1 - (1 - k) ** 3; g = min(max((t - 2.35 - .12 * i) / 1.5, 0), 1); g = g * g * g * (g * (6 * g - 15) + 10); la = 1 if v > 0 else -1 if v < 0 else .4
-        nx = (la * 1.9) * (1 - k) + (.235 * v) * k; ny = (.55 - .25 * abs(v)) * (1 - k) + (-.265 - .035 * abs(v)) * k; ds = 1.6 * (1 - k) + (8.2 + .5 * abs(v)) * k
+        v = vaga[i]; k = min(max((t - .05 - .13 * i) / 2.3, 0), 1); k = 1 - (1 - k) ** 3; g = min(max((t - 2.1 - .10 * i) / 1.4, 0), 1); g = g * g * g * (g * (6 * g - 15) + 10); la = 1 if v > 0 else -1 if v < 0 else .4
+        nx = (la * 1.9) * (1 - k) + (fx[abs(v)] * (1 if v > 0 else -1)) * k; ny = (.55 - .25 * abs(v)) * (1 - k) + fy[abs(v)] * k; ds = 1.6 * (1 - k) + fd[abs(v)] * k
         p = na_tela(c, nx, ny + .010 * math.sin(t * 1.9 + i * 1.7), ds)
-        d.pos(C.atitude(p, 90 + 6 * la * (1 - k) - 180 * g * (1 if v <= 0 else -1) - 14 * v * g, -16 * (1 - k) - 2 * g, -26 * la * k * (1 - k) * 2 + 3 * math.sin(t * 1.4 + i)), t)
+        d.pos(C.atitude(p, 90 + 6 * la * (1 - k) - 180 * g * (1 if v <= 0 else -1) - 12 * v * g, -16 * (1 - k) - 15 * g, -26 * la * k * (1 - k) * 2 + 3 * math.sin(t * 1.4 + i)), t)
 
 
 T["final"] = dict(dur=204, passos=[(96, 4), (204, 9)], monta=monta_final, cam=cam_final, anima=anima_final)

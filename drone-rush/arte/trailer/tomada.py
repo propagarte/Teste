@@ -62,7 +62,7 @@ def mascara():
 
 
 def ajusta(t, T):
-    s = K.render(int(round(GATE * FOLGA)), int(round(GATE * FOLGA)), 6 if PREVIA else T.get("amostras", 14))
+    s = K.render(int(round(GATE * FOLGA)), int(round(GATE * FOLGA)), 6 if PREVIA else T.get("amostras", 11))
     c = s.cycles
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = T.get("saltos", (4, 2, 2, 4, 10))
     c.adaptive_threshold = T.get("limiar", .04)

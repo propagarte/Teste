@@ -78,7 +78,7 @@ class Tela:
             if FRENTE is not None:  # fumaça na frente do título
                 b = a[(a[:, 9] < .5) & (a[:, 2] < FRENTE[1])]
                 if len(b):
-                    b = np.ascontiguousarray(b.copy()); b[:, 5:8] = 1e-4; m = np.repeat(1 - FRENTE[0][..., None], 3, 2); m = np.ascontiguousarray(m); R.Q.particulas(m, s.z, s.n, s.n, s.xa, s.xb, banco(), T, b, len(b), mole); FRENTE[0][:] = np.clip(1 - m[..., 0], 0, 1)
+                    b = np.ascontiguousarray(b.copy()); b[:, 5:8] = 1e-4; m = np.repeat(1 - FRENTE[0][..., None], 3, 2); m = np.ascontiguousarray(m); R.Q.particulas(m, s.z, s.n, s.n, s.xa, s.xb, banco(), T, b, len(b), mole); q = np.clip(1 - m[..., 0], 0, 1); q0 = FRENTE[0].copy(); FRENTE[0][:] = np.maximum(q0, q0 + (q - q0) * .74)  # a fumaça vela o título sem apagá-lo
 
 
 FRENTE = None

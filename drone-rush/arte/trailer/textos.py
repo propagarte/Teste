@@ -22,7 +22,7 @@ TEXTOS = dict(
     vila=[T(14, 100, "VILA DO SOL", "Entre casarões e bandeirinhas")],
     ponte=[T(10, 70, "85 TRAVESSIAS", "Por baixo, por dentro e pelo meio", y=(.30, .26), v="85|TRAVESSIAS")],
     porto=[T(16, 112, "PORTO AZUL", "Do mar aberto ao convés do navio", y=(.27, .27))],
-    vale=[T(14, 112, "VALE DOS TRILHOS", "Lado a lado com a maria-fumaça", y=(.27, .24), v="VALE DOS|TRILHOS")],
+    vale=[T(14, 112, "VALE DOS TRILHOS", "Lado a lado com a maria-fumaça", y=(.21, .22), v="VALE DOS|TRILHOS")],
     festival=[T(14, 112, "FESTIVAL AURORA", "Rasante por cima do público", y=(.30, .24), v="FESTIVAL|AURORA")],
     neon=[T(14, 122, "DISTRITO NEON", "Rente ao asfalto molhado", y=(.25, .25), v="DISTRITO|NEON")],
     corrida=[T(12, 88, "CORRIDA", "4 pistas, 14 arcos em cada uma", y=(.30, .26))],
@@ -86,17 +86,19 @@ def compoe(img, nome, n, fm, frente=None):
     for q in TEXTOS.get(nome, []):
         if not (q["a"] - 1 <= n <= q["b"] + 1):
             continue
-        a = np.zeros((h, w), "f4"); ss = (-.3, -.15, 0, .15, .3) if n - q["a"] < 26 or q["b"] - n < 7 else (0,)
+        a = np.zeros((h, w), "f4"); sb = np.zeros((h // 4, w // 4), "f4"); ss = (-.3, -.15, 0, .15, .3) if n - q["a"] < 26 or q["b"] - n < 7 else (0,)
         for parte in (0, 1):  # o título passa por trás do que está na frente; a frase fica sempre inteira
             b = np.zeros((h, w), "f4")
             for s in ss:
                 m = Image.new("L", (w, h), 0); desenha(m, n + s, q, fm, parte); b += np.asarray(m, "f4") / 255 / len(ss)
+            if parte:
+                sb = np.minimum(gaussian_filter(b[::4, ::4], 5) * 2.6 + gaussian_filter(b[::4, ::4], 14) * 2.2, 1)
             a = np.maximum(a, b * (1 - frente) if frente is not None and parte == 0 else b)
         if a.max() <= 0:
             continue
         p = a[::4, ::4]; som = np.asarray(Image.fromarray(gaussian_filter(p, 15) * 1.15).resize((w, h), Image.BILINEAR)); luz = np.asarray(Image.fromarray(gaussian_filter(p, 5) * .55 + gaussian_filter(p, 22) * .9).resize((w, h), Image.BILINEAR))
         c = np.array(q["cor"], "f4") / 255; clar = float(np.clip(img[::8, ::8][a[::8, ::8] > .2].mean() if (a[::8, ::8] > .2).any() else .5, 0, 1))
-        img = img * (1 - np.clip(som * (.14 + .50 * clar), 0, .55)[..., None]); esc = 1 - img
+        sb = np.asarray(Image.fromarray(sb.astype("f4")).resize((w, h), Image.BILINEAR)); img = img * (1 - np.clip(som * (.12 + .36 * clar), 0, .5)[..., None]) * (1 - sb * (.12 + .42 * clar))[..., None]; esc = 1 - img
         img = 1 - esc * (1 - np.clip(luz * .20 * (1 - clar), 0, 1)[..., None] * c); img = img * (1 - a[..., None]) + c * a[..., None]
     return img
 
