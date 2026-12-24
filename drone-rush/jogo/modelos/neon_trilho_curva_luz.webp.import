@@ -2,12 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c44u5x170ckge"
-valid=false
+uid="uid://biiw83q6eufod"
+path.bptc="res://.godot/imported/neon_trilho_curva_luz.webp-e3ac68def5801078e784a79fdd3f2958.bptc.ctex"
+path.astc="res://.godot/imported/neon_trilho_curva_luz.webp-e3ac68def5801078e784a79fdd3f2958.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://modelos/neon_trilho_curva_luz.webp"
+dest_files=["res://.godot/imported/neon_trilho_curva_luz.webp-e3ac68def5801078e784a79fdd3f2958.bptc.ctex", "res://.godot/imported/neon_trilho_curva_luz.webp-e3ac68def5801078e784a79fdd3f2958.astc.ctex"]
 
 [params]
 
@@ -30,7 +36,7 @@ process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
 process/channel_remap/alpha=3
-process/fix_alpha_border=true
+process/fix_alpha_border=false
 process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false

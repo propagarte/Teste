@@ -20,6 +20,7 @@ var _expo := 1.0
 var _olho := 1.0
 var _modo := -1
 var _kn := -1.0
+var _ang := 9.0
 
 const NEVOA_NEON := Color(0.105, 0.045, 0.120)
 
@@ -88,8 +89,11 @@ func atualiza(pos: Vector3, forca := false) -> void:
 	if modo == AUTO:
 		k = maxf(k, kn) # no Distrito Neon é sempre noite, venha de onde vier
 	k = snappedf(k, 0.01)
-	if modo == _modo and is_equal_approx(k, _k) and is_equal_approx(kn, _kn) and not forca:
+	var dc := Neon.CENTRO - pos
+	var ang := snappedf(atan2(dc.z, dc.x), 0.08)
+	if modo == _modo and is_equal_approx(k, _k) and is_equal_approx(kn, _kn) and is_equal_approx(ang, _ang) and not forca:
 		return
+	_ang = ang
 	_kn = kn
 	_modo = modo
 	_k = k
@@ -116,6 +120,7 @@ func atualiza(pos: Vector3, forca := false) -> void:
 	# clarão roxo e azul da cidade na névoa, no céu e na luz ambiente
 	var c := kn * noite
 	ceu.set_shader_parameter("cidade", c)
+	ceu.set_shader_parameter("rumo_cidade", Vector3(cos(_ang), (1.0 - kn) * smoothstep(620.0, 160.0, Vector2(dc.x, dc.z).length()), sin(_ang)))
 	amb.fog_light_color = amb.fog_light_color.lerp(NEVOA_NEON, c)
 	amb.fog_density = lerpf(amb.fog_density, 0.0034, c)
 	amb.ambient_light_color = amb.ambient_light_color.lerp(Color(0.165, 0.110, 0.260), c)

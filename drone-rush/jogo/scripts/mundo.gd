@@ -93,6 +93,8 @@ func poe(nome: String, t: Transform3D, parede := Color.WHITE, tinta := Color(0.0
 	if p.forma:
 		_forma(p.forma, t)
 		_sombra(m, p, t)
+	if p.forma and "barro" in p.nomes:
+		_de_longe(m, p, t, [parede, tinta, lampada])
 	var direto: bool = nome in ["ponte", "portal", "palco", "neon_portico"] or nome == "neon_viaduto"
 	var lst: Array = p.dados.get("vaos", [])
 	if lst.size() > 1 or direto:
@@ -110,6 +112,65 @@ func poe(nome: String, t: Transform3D, parede := Color.WHITE, tinta := Color(0.0
 		var a := v3(v.min)
 		interiores.append({inv = t.affine_inverse(), caixa = AABB(a, v3(v.max) - a), malha = m})
 	return m
+
+
+## Média das cores de cada material (linear) e o que tingir na malha de longe: 1 parede, 2 esquadria, 3 lâmpada.
+const LONGE := {"reboco": [0.58, 0.55, 0.48, 1], "barra": [0.56, 0.53, 0.47, 2], "pintura": [0.60, 0.58, 0.55, 2], "branco": [0.56, 0.53, 0.47, 0], "madeira": [0.118, 0.046, 0.017, 0], "laje_pedra": [0.27, 0.21, 0.14, 0],
+	"parede_pedra": [0.24, 0.20, 0.15, 0], "azulejo": [0.28, 0.35, 0.42, 0], "luz": [1.0, 1.0, 1.0, 3]}
+
+
+## Além de 120 m, cada casa vira uma malha só, sem as telhas uma a uma (elas são três quartos dos triângulos).
+func _de_longe(m: MeshInstance3D, p: Dictionary, t: Transform3D, cores: Array) -> void:
+	if not p.has("longe"):
+		var pv := PackedVector3Array()
+		var pn := PackedVector3Array()
+		var pc := PackedColorArray()
+		var pu := PackedVector2Array()
+		for i in p.malha.get_surface_count():
+			if not LONGE.has(p.nomes[i]):
+				continue
+			var q: Array = LONGE[p.nomes[i]]
+			var ar: Array = p.malha.surface_get_arrays(i)
+			for k: int in ar[Mesh.ARRAY_INDEX]:
+				pv.append(ar[Mesh.ARRAY_VERTEX][k])
+				pn.append(ar[Mesh.ARRAY_NORMAL][k])
+				pc.append(Color(q[0], q[1], q[2]))
+				pu.append(Vector2(q[3], 0))
+		var f: PackedVector3Array = (p.forma as ConcavePolygonShape3D).get_faces()
+		for k in range(0, f.size(), 3):
+			var n := (f[k + 2] - f[k]).cross(f[k + 1] - f[k]).normalized()
+			if absf(n.y) > 0.3 and absf(n.y) < 0.98 and minf(f[k].y, minf(f[k + 1].y, f[k + 2].y)) > 2.2:
+				for j in 3:
+					pv.append(f[k + j] + Vector3(0, 0.05, 0))
+					pn.append(n * signf(n.y))
+					pc.append(Color(0.224, 0.087, 0.043))
+					pu.append(Vector2(4, 0))
+		var st := []
+		st.resize(Mesh.ARRAY_MAX)
+		st[Mesh.ARRAY_VERTEX] = pv
+		st[Mesh.ARRAY_NORMAL] = pn
+		st[Mesh.ARRAY_COLOR] = pc
+		st[Mesh.ARRAY_TEX_UV] = pu
+		var junta := SurfaceTool.new()
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st)
+		junta.create_from(am, 0)
+		junta.index()
+		p.longe = junta.commit()
+		var mt := ShaderMaterial.new()
+		mt.shader = load("res://shaders/casa_longe.gdshader")
+		p.longe.surface_set_material(0, mt)
+	var l := MeshInstance3D.new()
+	l.mesh = p.longe
+	l.transform = t
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	l.custom_aabb = m.mesh.get_aabb() # mesmo centro: a troca acontece no mesmo quadro
+	l.visibility_range_begin = 120.0
+	m.visibility_range_end = 120.0
+	l.set_instance_shader_parameter("cor_parede", cores[0])
+	l.set_instance_shader_parameter("cor_tinta", cores[1])
+	l.set_instance_shader_parameter("lampada", cores[2])
+	pai.add_child(l)
 
 
 ## A sombra das construções sai de uma malha simples (a mesma da colisão), dezenas de vezes mais leve que as telhas.
@@ -319,6 +380,8 @@ func _arvores() -> void:
 	ms.shader = load("res://shaders/impostor_sombra.gdshader")
 	ms.set_shader_parameter("t_cor", Materiais.tex("impostor_cor"))
 	qs.material = ms
+	# de longe, todas as espécies do bloco viram um desenho só; a caixa comum faz a troca acontecer junto com a das árvores de perto
+	var blocos := {}
 	for ch in grupos:
 		var tipo: String = ch.get_slice("|", 0)
 		var n := multi(peca(tipo).malha, grupos[ch])
@@ -328,13 +391,27 @@ func _arvores() -> void:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_arv_mmi.append(n)
 		var c := ordem.find(tipo if tipo != "palmeira" else "palmeira_b")
-		var ts: Array = []
-		var dd: Array = []
+		var bl: String = ch.substr(tipo.length() + 1)
+		if not blocos.has(bl):
+			blocos[bl] = [[], [], []]
+		var ts: Array = blocos[bl][0]
+		var dd: Array = blocos[bl][1]
+		blocos[bl][2].append(n)
 		for t: Transform3D in grupos[ch]:
 			var s: float = t.basis.get_scale().x * esc[ordem[c]] * (1.35 if tipo == "palmeira" else 1.0)
 			ts.append(Transform3D(Basis().scaled(Vector3.ONE * s), t.origin))
 			dd.append(Color(c, fposmod(t.origin.x * 0.37, 1.0), 0, 0))
+	for bl in blocos:
+		var ts: Array = blocos[bl][0]
+		var dd: Array = blocos[bl][1]
+		var cx := AABB(ts[0].origin, Vector3.ZERO)
+		for t: Transform3D in ts:
+			cx = cx.expand(t.origin)
+		cx = cx.grow(7.0).expand(cx.get_center() + Vector3(0, 16, 0))
+		for n: MultiMeshInstance3D in blocos[bl][2]:
+			n.custom_aabb = cx
 		var im := multi(q, ts, dd)
+		im.custom_aabb = cx
 		im.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_imp_mmi.append(im)
 		var so := multi(qs, ts, dd)

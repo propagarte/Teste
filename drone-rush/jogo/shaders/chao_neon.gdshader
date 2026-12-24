@@ -1,6 +1,6 @@
 // Asfalto e calçada do Distrito Neon depois da chuva: poças, faixas pintadas, luz colorida dos letreiros e reflexo das fachadas.
 shader_type spatial;
-render_mode diffuse_lambert, specular_schlick_ggx;
+render_mode diffuse_lambert, specular_schlick_ggx, specular_occlusion_disabled; // o motor apagaria o reflexo onde a luz ambiente é pouca
 #include "res://shaders/clarao.gdshaderinc"
 #include "res://shaders/reflexo.gdshaderinc"
 
@@ -60,9 +60,9 @@ void fragment() {
 	float noite = mix(0.10, 1.0, g_noite) * mix(0.35, 1.0, g_lampada);
 	if (tem_pano > 0.5) {
 		vec3 N2 = normalize(vec3(g.x * 0.55, 1.0, g.y * 0.55)); // o borrão vertical do piso molhado vem do relevo, não de amostras extras
-		vec4 r = reflexo(p, reflect(V, N2), rug * 9.0);
+		vec4 r = reflexo(p, reflect(V, N2), rug * 8.0);
 		vec3 dia = vec3(0.30, 0.26, 0.26) * (1.0 - g_noite);
-		RADIANCE = vec4(r.rgb * noite + dia * r.a, r.a);
+		RADIANCE = vec4(r.rgb * noite * 1.7 + dia * r.a, r.a);
 	}
 	ALBEDO = c;
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
@@ -70,5 +70,5 @@ void fragment() {
 	SPECULAR = mix(0.55, 0.75, cobre);
 	AO = l.a;
 	AO_LIGHT_AFFECT = 0.1;
-	EMISSION = c * (l.rgb * 2.0) * 1.5 * mix(0.30, 1.0, g_lampada) + c * raio * l.a;
+	EMISSION = (c + 0.012) * (l.rgb * 2.0) * 3.4 * mix(0.30, 1.0, g_lampada) + c * raio * l.a;
 }

@@ -2,12 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1snndn7qkn2f"
-valid=false
+uid="uid://cccn2qajustj2"
+path.bptc="res://.godot/imported/neon_mercado_luz.webp-42bc8c78412b641881c024db8cb9d647.bptc.ctex"
+path.astc="res://.godot/imported/neon_mercado_luz.webp-42bc8c78412b641881c024db8cb9d647.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://modelos/neon_mercado_luz.webp"
+dest_files=["res://.godot/imported/neon_mercado_luz.webp-42bc8c78412b641881c024db8cb9d647.bptc.ctex", "res://.godot/imported/neon_mercado_luz.webp-42bc8c78412b641881c024db8cb9d647.astc.ctex"]
 
 [params]
 

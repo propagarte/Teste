@@ -21,6 +21,8 @@ const CENAS := {
 	"ponte": {p = Vector3(-26, 4.5, -128), r = -0.7, fpv = false, inc = 0.0},
 	"arco_ponte": {p = Vector3(-14, 0.6, -152), r = -PI / 2, fpv = false, inc = 3.0},
 	"alto": {p = Vector3(20, 46, 60), r = 0.18, fpv = true, inc = -20.0},
+	"vila_longe": {livre = Vector3(10, 26, -150), alvo = Vector3(0, 0, -20), p = Vector3(0, 60, -150), r = PI, fpv = false},
+	"vila_noite": {livre = Vector3(10, 26, -150), alvo = Vector3(0, 0, -20), p = Vector3(0, 60, -150), r = PI, fpv = false, luz = 2},
 	"portal": {p = Vector3(0, 5, -190), r = 0.0, fpv = false, inc = 4.0},
 	"festival": {p = Vector3(0, 9, -285), r = 0.0, fpv = false, inc = 2.0, fogos = true},
 	"palco": {p = Vector3(-14, 6.5, -318), r = -0.45, fpv = false, inc = 6.0},
@@ -90,6 +92,8 @@ func _ready() -> void:
 	get_viewport().disable_3d = false
 	j.clima.amb.sky.process_mode = Sky.PROCESS_MODE_QUALITY # com poucos quadros, o reflexo do céu precisa sair de uma vez
 	print("carregou em %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	print("memória: jogo %d MB, vídeo %d MB (texturas %d, malhas %d)" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 	for n: String in quais:
 		t0 = Time.get_ticks_msec()
 		var c: Dictionary = CENAS[n]

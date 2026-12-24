@@ -90,7 +90,7 @@ void fragment() {
 	alb = mix(alb, vec3(0.012, 0.016, 0.020), vidro);
 	// a rua acende a parte baixa dos prédios
 	float r3 = texture(t_ruido, mundo.xz * 0.006 + mundo.y * 0.004).g;
-	vec3 rua = mix(vec3(1.0, 0.16, 0.48), vec3(0.10, 0.62, 1.0), smoothstep(0.38, 0.62, r3)) * exp(-mundo.y * 0.055) * 0.42 + vec3(0.11, 0.05, 0.16) * exp(-mundo.y * 0.016);
+	vec3 rua = mix(vec3(1.0, 0.16, 0.48), vec3(0.10, 0.62, 1.0), smoothstep(0.38, 0.62, r3)) * exp(-mundo.y * 0.050) * 0.60 + vec3(0.15, 0.08, 0.20) * exp(-mundo.y * 0.016);
 	ALBEDO = alb;
 	NORMAL_MAP = mix(texture(t_normal, uv).rgb, vec3(0.5, 0.5, 1.0), janela);
 	ROUGHNESS = mix(clamp(rug, 0.05, 1.0), 0.06 + 0.03 * a, vidro);

@@ -13,6 +13,7 @@ const TAPA := {
 	"neon_torre_a": [[19.4, 19.4, 57.0, 0.0, 0.0]], "neon_torre_b": [[10.0, 17.0, 38.0, -6.0, 0.0], [10.0, 17.0, 38.0, 6.0, 0.0]], "neon_torre_c": [[14.0, 14.0, 66.0, 0.0, 0.0]],
 	"neon_atrio": [[10.6, 34.0, 23.5, -14.4, 0.0], [10.6, 34.0, 23.5, 14.4, 0.0], [13.0, 27.0, 40.0, -11.5, 24.0], [13.0, 27.0, 30.0, 11.5, 24.0]], "neon_galeria": [[5.5, 38.0, 9.0, -6.8, 0.0], [5.5, 38.0, 9.0, 6.8, 0.0]],
 }
+const AMARELO := [0.86, 0.55, 0.05]
 const CICLO := 21.0 ## segundos de um semáforo completo
 const VAGAO := 11.7
 
@@ -187,7 +188,7 @@ func _mobilia() -> void:
 	for q in d.parados:
 		if not por.has(q[0]):
 			por[q[0]] = []
-		var c: Array = d.cores[int(q[5])]
+		var c: Array = AMARELO if q[0] == "neon_taxi" else d.cores[int(q[5])]
 		por[q[0]].append([Mundo.giro(q[4], Vector3(q[1], q[2], q[3])), Color(c[0], c[1], c[2])])
 	for n in por:
 		_grupos(n, por[n], 125.0, true)
@@ -303,6 +304,15 @@ func _transito() -> void:
 		_rotas.append(_curva(t, 0.0))
 	_rotas.append(_curva(d.via_elevada, 9.22))
 	# onde duas rotas se cruzam há um semáforo: a de número menor abre primeiro
+	var passa := {} # por quais cruzamentos cada rota passa
+	for i in 4:
+		var s := 0.0
+		while s < _rotas[i].total:
+			var p := _em(_rotas[i], s).origin
+			var no := (Vector3(p.x - CENTRO.x, 0, p.z - CENTRO.z) / 113.0).round()
+			if p.distance_to(CENTRO + no * 113.0) < 12.0:
+				passa[[i, no]] = true
+			s += 1.0
 	for i in 4:
 		for j in 4:
 			if i == j:
@@ -315,14 +325,7 @@ func _transito() -> void:
 				var c := CENTRO + no * 113.0
 				var perto := false
 				if minf(i, j) < 2 and (i > 1 or j > 1 or no == Vector3.ZERO):
-					var ru: Dictionary = _rotas[j]
-					for q: Vector3 in ru.p:
-						if q.distance_to(c) < 12.0:
-							perto = true
-							break
-					if i < 2 and j < 2:
-						perto = true
-					perto = perto and p.distance_to(c) < (11.5 if no == Vector3.ZERO else 10.0)
+					perto = passa.has([j, no]) and p.distance_to(c) < (11.5 if no == Vector3.ZERO else 10.0)
 				if perto and not antes:
 					_rotas[i].paradas.append({s = s, fase = 0 if i < j else 1, atraso = (no.x * 3.0 + no.z * 5.0)})
 				antes = perto
@@ -346,8 +349,8 @@ func _transito() -> void:
 				m.mesh = ma
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				m.visibility_range_end = 150.0
-				var c: Array = d.cores[r.randi() % d.cores.size()]
-				m.set_instance_shader_parameter("cor", Color(0.80, 0.52, 0.04) if tipo == "neon_taxi" else Color(c[0], c[1], c[2]))
+				var c: Array = AMARELO if tipo == "neon_taxi" else d.cores[r.randi() % d.cores.size()]
+				m.set_instance_shader_parameter("cor", Color(c[0], c[1], c[2]))
 				no.add_child(m)
 			var f := MeshInstance3D.new()
 			f.mesh = mf

@@ -1,4 +1,4 @@
-// Reflexo das ruas: panoramas fotografados dentro do próprio jogo, em 49 pontos, corrigidos pela posição (os prédios ficam no lugar certo).
+// Reflexo das ruas: panoramas fotografados dentro do próprio jogo, em 65 pontos, corrigidos pela posição (os prédios ficam no lugar certo).
 // O alfa guarda onde há construção; onde é céu, vale o reflexo do céu de verdade.
 uniform sampler2DArray t_pano : filter_linear_mipmap, repeat_enable;
 uniform float tem_pano = 0.0;

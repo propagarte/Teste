@@ -7,6 +7,7 @@ uniform float noite = 0.0;   // 0 dia, 1 noite
 uniform float quente = 1.0;  // 1 poente, 0 manhã clara
 uniform vec3 lua = vec3(0.45, 0.50, -0.55);
 uniform float energia = 1.0;
+uniform vec3 rumo_cidade = vec3(1.0, 0.0, 0.0); // direção do bairro e, no y, a força do clarão no horizonte
 uniform float cidade = 0.0;  // clarão do Distrito Neon
 
 float fbm(vec2 p) {
@@ -41,6 +42,7 @@ void sky() {
 	nt += vec3(0.055, 0.018, 0.030) * exp(-max(d.y, 0.0) * 9.0) * pow(max(cs * 0.5 + 0.5, 0.0), 2.0);
 	float bx = exp(-max(d.y, 0.0) * 4.2);
 	nt += mix(vec3(0.115, 0.022, 0.085), vec3(0.016, 0.070, 0.115), 0.5 + 0.5 * sin(atan(d.z, d.x) * 2.0 + 0.6)) * bx * cidade;
+	nt += vec3(0.150, 0.040, 0.115) * pow(max(dot(normalize(d.xz + 1e-5), rumo_cidade.xz), 0.0), 7.0) * exp(-max(d.y, 0.0) * 7.0) * rumo_cidade.y;
 	vec3 L = normalize(lua);
 	float cl = dot(d, L);
 	vec3 c = mix(dia, nt, noite);

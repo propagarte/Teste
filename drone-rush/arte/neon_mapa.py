@@ -209,8 +209,9 @@ if "--sem-mapa" not in sys.argv:
         t = np.abs(gu - c)
         rua |= t < h
         sarjeta = np.maximum(sarjeta, np.exp(-((t - h + .35) / .5) ** 2))
-    pn = ruido(9, 1)
-    poca = np.clip((pn - .53) * 7, 0, 1) * .9 + sarjeta * rua * np.clip((ruido(14, 9) - .35) * 4, 0, 1)
+    pn = ruido(4.2, 1, 4) * .62 + ruido(13, 60) * .38
+    corte = np.percentile(pn[rua], 62)  # pouco mais de um terço das ruas com água parada
+    poca = np.clip((pn - corte) * 11 + .45, 0, 1) * .9 + sarjeta * rua * np.clip((ruido(14, 9) - .35) * 4, 0, 1)
     poca = np.clip(ndi.gaussian_filter(np.clip(poca, 0, 1), 1.2), 0, 1)
     gasto = ruido(22, 30) * .7 + ruido(3, 40) * .3
     Image.fromarray((np.dstack([faixa, amar, poca, gasto]) * 255).astype("uint8"), "RGBA").save(f"{TEX}/neon_chao_mapa.webp", quality=94, method=6, exact=True)

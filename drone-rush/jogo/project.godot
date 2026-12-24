@@ -4,7 +4,7 @@ config_version=5
 
 config/name="Drone Rush"
 config/description="Jogo de drones nativo para Android"
-config/version="0.6.0"
+config/version="0.7.0"
 run/main_scene="res://cenas/principal.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icone.png"
@@ -76,6 +76,10 @@ g_noite={
 g_lampada={
 "type": "float",
 "value": 0.35
+}
+g_rua={
+"type": "sampler2D",
+"value": "res://texturas/neon_chao_luz.webp"
 }
 g_vento={
 "type": "float",

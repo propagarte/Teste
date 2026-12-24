@@ -392,4 +392,6 @@ func _seta(alvo: Vector3, cor: Color, nome: String, raio := 0.0) -> void:
 			_txt(_f1, Vector2(q.x, maxf(topo.y - 14.0, 150.0)), rot, 22, BR, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		draw_arc(q, 12, 0, TAU, 32, cor, 3.0, true)
-		_txt(_f1, q + Vector2(0, -20), rot, 20, BR, HORIZONTAL_ALIGNMENT_CENTER)
+		# enquanto um aviso ocupa o centro, o texto do destino desce para não se misturar com ele
+		var junto := _t_aviso > 0.0 and absf(q.y - 20.0 - s.y * 0.28) < 60.0 and absf(q.x - c.x) < 420.0
+		_txt(_f1, q + Vector2(0, 40 if junto else -20), rot, 20, BR, HORIZONTAL_ALIGNMENT_CENTER)

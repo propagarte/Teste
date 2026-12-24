@@ -7,8 +7,11 @@ O plano completo, comparado item a item com o guia da V5, está em [docs/PLANO.m
 
 | | |
 |---|---|
+| ![Avenida do Distrito Neon](docs/imagens/neon_avenida.jpg) | ![Pórtico do Distrito Neon](docs/imagens/neon.jpg) |
+| ![Galeria do Distrito Neon](docs/imagens/neon_galeria.jpg) | ![Mercado do Distrito Neon](docs/imagens/neon_mercado.jpg) |
+| ![Festival Aurora](docs/imagens/festival.jpg) | ![Banda no palco](docs/imagens/banda.jpg) |
 | ![Corrida pela vila](docs/imagens/corrida.jpg) | ![Praça da Igreja](docs/imagens/igreja.jpg) |
-| ![Festival Aurora](docs/imagens/festival.jpg) | ![Menu](docs/imagens/menu.jpg) |
+| ![Nave Cometa no hangar](docs/imagens/hangar1.jpg) | ![Drone de corrida Raio no hangar](docs/imagens/hangar3.jpg) |
 
 ## Instalar no celular
 
@@ -17,6 +20,15 @@ O plano completo, comparado item a item com o guia da V5, está em [docs/PLANO.m
 3. Se a tela avisar que o **Bloqueador automático** impediu a instalação, desligue-o em Configurações › Segurança e privacidade, instale e ligue de novo.
 
 O jogo não usa internet, câmera nem microfone. A única permissão é a de vibração.
+
+Quem já tem a versão 0.6 instala a nova por cima: recordes e ajustes continuam.
+
+## O que tem no jogo
+
+- **Três lugares sem interrupção de carga entre eles:** Vila do Sol, Festival Aurora e Distrito Neon.
+- **Cinco modelos no Hangar:** o Falcão, as naves Cometa e Vórtice e os drones de corrida Raio e Flecha, cada um em seis cores. Todos voam igual: a escolha é pelo visual.
+- **Duas pistas de corrida** de 14 arcos, com recorde e fantasma separados.
+- **60 travessias** para encontrar: portas, arcos, pontes, a galeria, o átrio, a estação e outras.
 
 ## Como jogar
 
@@ -57,9 +69,23 @@ python arte/casas.py            # aceita nomes: casa_a igreja ...
 python arte/natureza.py
 python arte/cena.py
 python arte/drone.py
+python arte/naves.py
+MAKEHUMAN=/caminho/makehuman/data python arte/pessoas.py jogo/modelos
+python arte/instrumentos.py
+python arte/fotos.py jogo/texturas   # baixa os materiais da Poly Haven
+python arte/letreiros.py jogo/texturas
+python arte/interiores.py && python arte/interiores.py --junta
+python arte/neon_letreiros.py
+python arte/neon.py             # demora: calcula a luz de cada prédio
+python arte/neon_mapa.py
 python arte/mundo.py
 python arte/sons.py jogo/audio
 python arte/icone.py jogo
+python ferramentas/importa.py   # prepara tudo para o Godot
+
+# reflexo das ruas molhadas: fotografa o distrito dentro do jogo e junta as fotos
+godot --path jogo --rendering-method mobile res://testes/reflexos.tscn -- pasta 0 1
+python arte/neon_reflexos.py pasta
 
 # testes de voo, colisão, travessias, corrida e treinamento
 godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn
@@ -82,4 +108,4 @@ O APK usa a chave de teste `ferramentas/teste.keystore` (senha pública "android
 
 ## Licenças
 
-Modelos, texturas, sons e música são originais deste projeto. As fontes Barlow e Barlow Condensed usam a licença OFL (`jogo/fontes/LICENCA-OFL-Barlow.txt`). O Godot usa a licença MIT.
+Modelos, sons e música são originais. As fotografias de materiais (Poly Haven) e os corpos de base das pessoas (MakeHuman) são de domínio público, as fontes usam a licença OFL e o Godot, a MIT. Todas permitem vender o jogo. A lista completa está em [LICENCAS.md](LICENCAS.md).

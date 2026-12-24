@@ -18,8 +18,8 @@ void fragment() {
 	float h = 1.0 - UV.y;
 	float x = UV.x * 2.0 - 1.0;
 	float w = 0.22 + 0.62 * h;
-	float n = texture(t_ruido, vec2(UV.x * 0.42, UV.y * 0.55 + TIME * 0.11)).g * 0.6 + texture(t_ruido, vec2(UV.x * 0.9 + TIME * 0.02, UV.y * 1.2 + TIME * 0.19)).r * 0.4;
-	float a = smoothstep(w, w * 0.15, abs(x)) * smoothstep(0.32, 0.72, n) * smoothstep(0.0, 0.05, h) * pow(1.0 - h, 1.3);
+	float n = textureLod(t_ruido, vec2(UV.x * 0.11, UV.y * 0.15 + TIME * 0.030), 2.0).r * 0.6 + textureLod(t_ruido, vec2(UV.x * 0.22 + TIME * 0.006, UV.y * 0.30 + TIME * 0.052), 2.0).r * 0.4;
+	float a = smoothstep(w, 0.0, abs(x)) * smoothstep(0.30, 0.78, n) * smoothstep(0.0, 0.08, h) * pow(1.0 - h, 1.3);
 	ALBEDO = mix(vec3(0.62, 0.60, 0.60), cor * 0.55 + 0.05, g_noite);
-	ALPHA = a * 0.42;
+	ALPHA = a * 0.34;
 }

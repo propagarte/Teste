@@ -150,7 +150,7 @@ static func _cria(nome: String, luz: String) -> Material:
 		"painel_led": return _sh("painel_led", {t_anuncios = load("res://texturas/lista_anuncios.webp")})
 		"maquina": return _sh("maquina", {t_ruido = tex("ruido")})
 		"janela_trem": return _sh("janela_trem")
-		"lataria": return _sh("lataria", {t_ruido = tex("ruido")})
+		"lataria": return _com_reflexo(_sh("lataria", {t_ruido = tex("ruido")}))
 		"neon_asfalto": return _chao_neon({t_cor = tex("asfalto_cor"), t_normal = tex("asfalto_normal"), t_orm = tex("asfalto_orm"), t_cor2 = tex("asfalto_gasto_cor"), metros = 2.6})
 		"neon_calcada": return _chao_neon({t_cor = tex("calcada_cor"), t_normal = tex("calcada_normal"), t_orm = tex("calcada_orm"), t_cor2 = tex("calcada_cor"), metros = 2.4, calcada = 1.0})
 		"luz_quente": return _luminoso(Color(1.0, 0.72, 0.42), 2.6)
@@ -254,7 +254,10 @@ static func _chao_neon(p: Dictionary) -> ShaderMaterial:
 	p.t_mapa = tex("neon_chao_mapa")
 	p.t_luz = tex("neon_chao_luz")
 	p.t_onda = tex("agua_normal")
-	var m := _sh("chao_neon", p)
+	return _com_reflexo(_sh("chao_neon", p))
+
+
+static func _com_reflexo(m: ShaderMaterial) -> ShaderMaterial:
 	var arq := "res://texturas/lista_reflexos.webp"
 	if ResourceLoader.exists(arq):
 		m.set_shader_parameter("t_pano", load(arq))

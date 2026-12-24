@@ -1,6 +1,7 @@
 // Pessoas animadas na placa de vídeo: as matrizes dos ossos de cada quadro vêm de uma textura, então mil pessoas custam poucos desenhos.
 // INSTANCE_CUSTOM: rgb = cor da camisa, a = animação + fase. COLOR: rgb = cor da calça, a = tom da pele.
 #include "res://shaders/clarao.gdshaderinc"
+#include "res://shaders/rua.gdshaderinc"
 global uniform float g_batida;
 uniform sampler2D t_cor : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D t_normal : hint_normal, filter_linear_mipmap, repeat_disable;
@@ -56,6 +57,8 @@ void vertex() {
 #endif
 	cima = INSTANCE_CUSTOM.rgb;
 	baixo = COLOR;
-	raio = clarao((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(mat3(MODEL_MATRIX) * NORMAL));
+	vec3 pm = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 nm = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	raio = clarao(pm, nm) + luz_rua(pm, nm);
 	}
 }

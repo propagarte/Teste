@@ -6,7 +6,11 @@ novos = 0
 FORMA = {"lista_anuncios.webp": 2, "lista_reflexos.webp": 4}  # largura / altura de cada imagem da pilha
 for f in glob.glob(f"{jogo}/texturas/*.webp") + glob.glob(f"{jogo}/modelos/*.webp"):
     if os.path.exists(f + ".import"):
-        continue
+        if "valid=false" not in open(f + ".import").read():
+            continue
+        os.remove(f + ".import")  # falhou da outra vez (arquivo ainda sendo gravado): tenta de novo
+        for v in glob.glob(f"{jogo}/.godot/imported/{os.path.basename(f)}-*"):
+            os.remove(v)
     n = os.path.basename(f)
     ary = n.startswith("chao_") and n.split("_")[1].split(".")[0] in ("cor", "normal", "orm") or n.startswith("lista_")
     imp = "2d_array_texture" if ary else "texture"
