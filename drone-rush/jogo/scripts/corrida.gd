@@ -19,6 +19,7 @@ var rota: Array = []
 var _antes := Vector3.INF
 var _t_grava := 0.0
 var _fantasma: Node3D
+var _id_fantasma := 0
 var _rota_f: Array = []
 
 
@@ -61,6 +62,14 @@ func monta(lista: Array) -> void:
 		mc.set_instance_shader_parameter("cor", Color(1.0, 0.62, 0.12, 0.9))
 		m.add_child(mc)
 		arcos.append({p = p, n = dir, r = float(a[3]), malha = m})
+	_novo_fantasma()
+	para()
+
+
+func _novo_fantasma() -> void:
+	if _fantasma:
+		_fantasma.queue_free()
+	_id_fantasma = Config.d.modelo
 	_fantasma = Drone.monta_modelo()
 	var fm := StandardMaterial3D.new()
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -72,7 +81,6 @@ func monta(lista: Array) -> void:
 		x.material_override = fm
 		x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_fantasma)
-	para()
 
 
 func para() -> void:
@@ -82,6 +90,8 @@ func para() -> void:
 
 
 func prepara(p: Vector3) -> void:
+	if _id_fantasma != Config.d.modelo:
+		_novo_fantasma()
 	visible = true
 	atual = 0
 	tempo = 0.0

@@ -23,7 +23,9 @@ var gimbal: Node3D
 var proximo := {}  ## alertas de proximidade: esq, dir, cima, baixo, frente
 var _inclina := Vector2.ZERO
 var _helices: Array[MeshInstance3D] = []
-var _discos: Array[MeshInstance3D] = []
+var _chamas: Array[Node3D] = []
+var _id := 0
+var _a_vista := true
 var _rot := 0.0
 var _forca := 0.0
 var _farol: SpotLight3D
@@ -44,9 +46,7 @@ func _ready() -> void:
 	b.size = Vector3(0.64, 0.34, 0.64)
 	c.shape = b
 	add_child(c)
-	modelo = Drone.monta_modelo(self)
-	add_child(modelo)
-	gimbal = modelo.get_node("gimbal")
+	_troca_modelo()
 	_farol = SpotLight3D.new()
 	_farol.position = Vector3(0, -0.05, -0.2)
 	_farol.rotation.x = -0.16
@@ -61,10 +61,11 @@ func _ready() -> void:
 	Config.mudou.connect(aplica_visual)
 
 
-## Junta as peças do Falcão. `dono` guarda as referências das hélices (nulo para vitrines simples).
+## Junta as peças do modelo escolhido no hangar. `dono` guarda as referências das hélices (nulo para vitrines simples).
 static func monta_modelo(dono: Drone = null) -> Node3D:
 	var r := Node3D.new()
-	var pos: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/drone_corpo.json")).pontos
+	var id: String = Config.MODELOS[Config.d.modelo].id
+	var pos: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modelos/drone_%s.json" % id)).pontos
 	var malha := func(n: String) -> MeshInstance3D:
 		var cena: Node = (load("res://modelos/%s.glb" % n) as PackedScene).instantiate()
 		var o: MeshInstance3D = cena.find_children("*", "MeshInstance3D", true, false)[0]
@@ -74,17 +75,22 @@ static func monta_modelo(dono: Drone = null) -> Node3D:
 			m.mesh.surface_set_material(i, Materiais.pega(m.mesh.surface_get_material(i).resource_name, n))
 		cena.free()
 		return m
-	var corpo: MeshInstance3D = malha.call("drone_corpo")
-	r.add_child(corpo)
-	var g: MeshInstance3D = malha.call("drone_gimbal")
-	g.name = "gimbal"
-	g.position = Mundo.v3(pos.gimbal)
-	r.add_child(g)
-	var gf: MeshInstance3D = malha.call("drone_garfo")
-	gf.position = g.position
-	r.add_child(gf)
+	r.add_child(malha.call("drone_" + id))
+	if pos.has("gimbal"):
+		var g: MeshInstance3D = malha.call("drone_gimbal")
+		g.name = "gimbal"
+		g.position = Mundo.v3(pos.gimbal)
+		r.add_child(g)
+		var gf: MeshInstance3D = malha.call("drone_garfo")
+		gf.position = g.position
+		r.add_child(gf)
+	else: # câmera fixa no casco
+		var g := Node3D.new()
+		g.name = "gimbal"
+		r.add_child(g)
+	var raio: float = pos.get("raio", 0.118)
 	var q := QuadMesh.new()
-	q.size = Vector2(0.236, 0.236)
+	q.size = Vector2.ONE * raio * 2.0
 	q.orientation = PlaneMesh.FACE_Y
 	var md := ShaderMaterial.new()
 	md.shader = load("res://shaders/helice.gdshader")
@@ -92,20 +98,59 @@ static func monta_modelo(dono: Drone = null) -> Node3D:
 	var i := 0
 	for p in pos.motores:
 		var h: MeshInstance3D = malha.call("drone_helice")
-		h.position = Mundo.v3(p) + Vector3(0, 0.012, 0)
+		h.position = Mundo.v3(p) + Vector3(0, 0.012 if raio > 0.06 else 0.004, 0)
+		h.scale = Vector3.ONE * raio / 0.118
 		h.set_meta("sentido", 1.0 if i in [0, 3] else -1.0)
 		r.add_child(h)
 		var dc := MeshInstance3D.new()
 		dc.mesh = q
-		dc.position = h.position + Vector3(0, 0.005, 0)
+		dc.position = h.position + Vector3(0, 0.005 * raio / 0.118, 0)
 		dc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dc.set_meta("some", true)
 		r.add_child(dc)
 		if dono:
 			dono._helices.append(h)
-			dono._discos.append(dc)
 		i += 1
+	if pos.has("propulsores"):
+		var c := CylinderMesh.new()
+		c.top_radius = 0.0155
+		c.bottom_radius = 0.004
+		c.height = 0.17
+		c.radial_segments = 20
+		c.cap_top = false
+		c.cap_bottom = false
+		var mc := ShaderMaterial.new()
+		mc.shader = load("res://shaders/chama.gdshader")
+		c.material = mc
+		for p in pos.propulsores:
+			var eixo := Node3D.new()
+			eixo.position = Mundo.v3(p)
+			eixo.rotation.x = -PI / 2
+			var f := MeshInstance3D.new()
+			f.mesh = c
+			f.position.y = -0.083
+			f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			f.set_meta("some", true)
+			eixo.add_child(f)
+			r.add_child(eixo)
+			if dono:
+				dono._chamas.append(eixo)
 	Drone.pinta(r, Config.cor_drone())
 	return r
+
+
+func _troca_modelo() -> void:
+	var some := modelo != null and not _a_vista
+	if modelo:
+		modelo.queue_free()
+	_helices.clear()
+	_chamas.clear()
+	_id = Config.d.modelo
+	modelo = Drone.monta_modelo(self)
+	add_child(modelo)
+	gimbal = modelo.get_node("gimbal")
+	if some:
+		visivel(false)
 
 
 static func pinta(n: Node, c: Color) -> void:
@@ -116,6 +161,8 @@ static func pinta(n: Node, c: Color) -> void:
 
 
 func aplica_visual() -> void:
+	if _id != Config.d.modelo:
+		_troca_modelo()
 	Drone.pinta(modelo, Config.cor_drone())
 	for r in _rastros:
 		r.queue_free()
@@ -152,8 +199,9 @@ func coloca(p: Vector3, r: float) -> void:
 
 
 func visivel(v: bool) -> void:
+	_a_vista = v
 	for m: GeometryInstance3D in modelo.find_children("*", "GeometryInstance3D", true, false):
-		if m.mesh is QuadMesh:
+		if m.has_meta("some"):
 			m.visible = v
 		else:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if v else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -250,6 +298,9 @@ func _anima(dt: float) -> void:
 	_rot += dt * (34.0 + 40.0 * _forca)
 	for h in _helices:
 		h.rotation.y = _rot * h.get_meta("sentido")
+	for c in _chamas:
+		c.scale.y = 0.35 + 1.1 * _forca * clampf(0.35 + vel.length() / V_LIVRE, 0.0, 1.2)
+		c.get_child(0).set_instance_shader_parameter("forca", _forca)
 	var som := 0.0 if get_tree().paused else 1.0
 	_motor.pitch_scale = clampf(0.62 + _forca * 0.62, 0.5, 1.7)
 	_motor.volume_linear = som * (0.10 + 0.22 * _forca)

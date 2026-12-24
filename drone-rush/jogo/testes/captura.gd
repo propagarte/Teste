@@ -4,6 +4,11 @@ extends Node
 const CENAS := {
 	"menu": {menu = "menu"},
 	"hangar": {menu = "hangar"},
+	"hangar1": {menu = "hangar", modelo = 1},
+	"hangar2": {menu = "hangar", modelo = 2},
+	"hangar3": {menu = "hangar", modelo = 3},
+	"hangar4": {menu = "hangar", modelo = 4},
+	"voo1": {p = Vector3(1.0, 4.2, 6), r = 0.12, fpv = false, modelo = 1, vel = Vector3(0, 0, -12)},
 	"ajustes": {menu = "ajustes"},
 	"decolagem": {p = Vector3(0, 5, 23), r = 0.0, fpv = true},
 	"terceira": {p = Vector3(1.0, 4.2, 6), r = 0.12, fpv = false},
@@ -71,6 +76,8 @@ func _ready() -> void:
 		t0 = Time.get_ticks_msec()
 		var c: Dictionary = CENAS[n]
 		Config.d.luz = c.get("luz", 0)
+		if c.get("modelo", 0) != Config.d.modelo:
+			Config.muda("modelo", c.get("modelo", 0))
 		if c.has("menu"):
 			j.menu()
 			if c.menu != "menu":

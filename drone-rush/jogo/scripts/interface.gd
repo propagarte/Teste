@@ -310,8 +310,24 @@ func _tela_hangar() -> Control:
 	v.position = Vector2(96, 84)
 	v.custom_minimum_size.x = 470
 	c.add_child(v)
-	v.add_child(_rot("Falcão", 72, TXT, _f_t))
-	v.add_child(_rot("Fibra de carbono, câmera estabilizada, 58 km/h", 21, FRA))
+	var nome := _rot("", 72, TXT, _f_t)
+	var sobre := _rot("", 21, FRA)
+	v.add_child(nome)
+	v.add_child(sobre)
+	_atualizar.append(func():
+		nome.text = Config.MODELOS[Config.d.modelo].nome
+		sobre.text = Config.MODELOS[Config.d.modelo].sobre)
+	var lm := _linha(8)
+	var gm := ButtonGroup.new()
+	for i in Config.MODELOS.size():
+		var b := _bt(Config.MODELOS[i].nome, func(): Config.muda("modelo", i), 23, 54)
+		b.toggle_mode = true
+		b.button_group = gm
+		b.custom_minimum_size.x = 100
+		lm.add_child(b)
+		_atualizar.append(func(): b.set_pressed_no_signal(Config.d.modelo == i))
+	v.add_child(lm)
+	v.add_child(_rot("Todos voam igual: escolha pelo visual.", 18, FRA))
 	v.add_child(_rot("Pintura", 19, FRA))
 	var g := _linha(12)
 	for i in Config.CORES_DRONE.size():

@@ -39,6 +39,10 @@ const TAB := {
 	"drone_branco": {t = "metal", m = 0.35, c = Color(0.95, 0.95, 0.94), r = 0.62, n = 0.15, v = 0.8},
 	"drone_escuro": {t = "metal", m = 0.25, c = Color(0.030, 0.031, 0.034), r = 1.15, n = 0.2},
 	"grafite": {t = "metal", m = 0.25, c = Color(0.085, 0.09, 0.10), r = 0.95, n = 0.2, met = 0.3},
+	"anodizado": {t = "metal", m = 0.4, c = Color.WHITE, k = 2, met = 1.0, r = 0.42, n = 0.1},
+	"vidro_nave": {t = "metal", m = 1.0, c = Color(0.006, 0.009, 0.014), r = 0.10, n = 0.0, v = 1.0},
+	"placa": {t = "metal", m = 0.5, c = Color(0.02, 0.12, 0.07), r = 0.8, n = 0.2},
+	"amarelo": {t = "metal", m = 0.5, c = Color(0.92, 0.62, 0.05), r = 0.9, n = 0.1},
 	"carbono": {t = "carbono", m = 0.03, r = 0.8, v = 0.9},
 	"borracha": {t = "tecido", m = 0.1, c = Color(0.02, 0.02, 0.02)},
 	"helice": {t = "metal", m = 0.2, c = Color(0.03, 0.03, 0.035), r = 0.9},
@@ -124,6 +128,7 @@ static func _cria(nome: String, luz: String) -> Material:
 		"tela_celular": return _luminoso(Color(0.6, 0.8, 1.0), 1.1)
 		"led_botao": return _luminoso(Color(1.0, 0.22, 0.10), 1.6)
 		"tela_acesa": return _luminoso(Color(0.35, 0.75, 1.0), 0.9)
+		"energia": return _luminoso(Color(0.22, 0.70, 1.0), 2.6)
 		"led_frente": return _luminoso(Color(0.72, 0.92, 1.0), 3.0)
 		"led_tras": return _luminoso(Color(1.0, 0.08, 0.04), 2.6)
 		"luz":
