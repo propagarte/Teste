@@ -71,7 +71,7 @@ def monta_porto(T):
     col, _ = C.mundo(cam, 260, 420, arvores_hd=60)
     C.longe(col, cam, 60, 900, 1)
     K.ceu_do_dia("kloofendal_48d_partly_cloudy", 205, 1.0, 1.15); K.sol(205, 34, 6.2, (1.0, .90, .78), .55)
-    T["drone"] = C.Drone("raio", col, 1, 1.7)
+    T["drone"] = C.Drone("raio", col, 1, 2.1 if "perto" not in T else 1.7)
 
 
 def cam_porto(t, T):
@@ -353,7 +353,10 @@ T["ponte"] = dict(dur=72, passo=4, monta=monta_ponte, cam=cam_ponte, anima=anima
 
 def monta_porto2(T):
     T["perto"] = [(250, 0, 262), (290, 0, 262), (330, 0, 262), (310, 0, 300)]
-    monta_porto(T)
+    monta_porto(T); col = bpy.data.collections.new("lampadas"); bpy.context.scene.collection.children.link(col)
+    for i in range(7):  # luminárias do teto do contêiner-túnel: no jogo elas só brilham, aqui também iluminam
+        l = bpy.data.lights.new(f"lamp{i}", "AREA"); l.shape, l.size, l.size_y, l.energy, l.color = "RECTANGLE", 1.1, .16, 34, (1.0, .80, .55)
+        o = bpy.data.objects.new(l.name, l); o.location = (303.2 + 3.6 * i, -260.4, 3.24); col.objects.link(o)
     T["drone"].o.matrix_world = Matrix.Translation((0, 0, -500))
 
 
@@ -408,7 +411,12 @@ T["corrida"] = dict(dur=96, passo=5, monta=monta_corrida, cam=cam_corrida, anima
 
 # ------------------------------------------------------------------ MOEDAS: a praça da igreja
 
-FILA = curva([(0, -21, 1.7, 13.5), (1, -11, 2.0, 11), (2, 1, 2.6, 8.4), (3, 14, 3.2, 5.0), (4, 28, 3.8, 1.5)])
+RETA = curva([(0, -21, 1.7, 13.5), (1, -11, 2.0, 11), (2, 1, 2.6, 8.4), (3, 14, 3.2, 5.0), (4, 28, 3.8, 1.5)])
+
+
+def FILA(t):
+    """Fila de moedas em zigue-zague: a nave costura de um lado para o outro e as próximas aparecem no quadro."""
+    return RETA(t) + np.array([0, .34 * math.sin(t * 3.4), 1.15 * math.sin(t * 2.5 + .4)])
 
 
 def monta_moedas(T):
@@ -420,7 +428,7 @@ def monta_moedas(T):
     T["povo"] = C.Povo(col, d["passeio"], cam, 45, .02, longe_de=0)
     s = C.Solo(); C.grama(s, col, cam, 24, 10); C.chao_fino(s, col, -20, 24, -16, 0, .026, .012)
     K.ceu_do_dia("table_mountain_1" if False else "kloofendal_48d_partly_cloudy", 160, 1.0, .85); K.sol(172, 19, 6.6, (1.0, .74, .46), .55)
-    me = C.glb("moeda", C.ouro()); T["moedas"] = []
+    me = C.moeda(); T["moedas"] = []
     for i in range(9):
         o = bpy.data.objects.new("moeda", me); o.pass_index = 10 + i; col.objects.link(o); T["moedas"].append((o, .62 + i * .40))
     T["drone"] = C.Drone("vortice", col, 1, 1.7)
@@ -438,8 +446,8 @@ def anima_moedas(t, T):
 
 
 def cam_moedas(t, T):
-    p, a, b = FILA(t - .29), FILA(t + .12), FILA(t + 1.1); q = a * .58 + b * .42
-    return dict(de=P(p[0], p[1] + .60, p[2] + .55) + treme(t, .015), para=P(q[0], q[1] + .16, q[2]), lente=27, rola=3 * math.sin(t * 1.4))
+    p, a, b = FILA(t - .29) * .45 + RETA(t - .29) * .55, FILA(t + .12), RETA(t + 1.1); q = a * .5 + b * .5
+    return dict(de=P(p[0], p[1] + .62, p[2] + .25) + treme(t, .015), para=P(q[0], q[1] + .16, q[2]), lente=27, rola=3 * math.sin(t * 1.4))
 
 
 T["moedas"] = dict(dur=84, passo=5, monta=monta_moedas, cam=cam_moedas, anima=anima_moedas)

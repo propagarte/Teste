@@ -318,8 +318,29 @@ def glb(nome, mat=None):
 
 
 def ouro():
-    s = K.No("ouro"); pos = s.n("TexCoord").outputs["Object"]; r = s.ruido(pos, 9.0, 8)
-    return s.fim(s.pbr(cor=(1.0, .62, .16), met=1.0, rug=s.faixa(r, .3, .75, .10, .34), normal=s.relevo(s.ruido(pos, 60.0, 6), .0008, .4), emi=(1.0, .55, .10), forca=.10))
+    """Ouro cunhado: relevos polidos, fundo acetinado e riscos finos de uso."""
+    s = K.No("ouro"); pos = s.n("TexCoord").outputs["Object"]; alto = s.faixa(s.mat("ABSOLUTE", s.sep(pos)[1]), .048, .064, 0, 1); r = s.ruido(pos, 5.0, 4)
+    rug = s.mat("ADD", s.mixf(alto, .30, .13), s.faixa(r, .35, .75, 0, .10)); cor = s.mix(alto, (.93, .50, .10), (1.0, .70, .24))
+    return s.fim(s.pbr(cor=cor, met=1.0, rug=rug, normal=s.relevo(s.ruido(pos, 14.0, 8), .0004, .25), emi=(1.0, .55, .10), forca=.06))
+
+
+def moeda():
+    """A moeda do jogo (mesmo desenho: quatro rotores e o corpo), recunhada em alta definição, com orla de pérolas e serrilha."""
+    nr, na = 150, 540; a = np.linspace(0, 2 * np.pi, na, endpoint=False); r = np.concatenate([np.linspace(.0005, .535, nr - 3), [.543, .549, .55]])
+    R, A = np.meshgrid(r, a, indexing="ij"); x, y = R * np.cos(A), R * np.sin(A); sv = lambda d, e=.006: np.clip(.5 - d / e, 0, 1) ** 2 * (3 - 2 * np.clip(.5 - d / e, 0, 1))
+    h = np.full_like(R, .045); pe = np.round(A / (2 * np.pi) * 60) * 2 * np.pi / 60; h += .010 * np.sqrt(np.clip(1 - ((x - .43 * np.cos(pe)) ** 2 + (y - .43 * np.sin(pe)) ** 2) / .0125 ** 2, 0, 1))
+    for k in range(4):
+        c, e = np.cos(np.pi / 4 + k * np.pi / 2), np.sin(np.pi / 4 + k * np.pi / 2); u = np.clip(x * c + y * e, .05, .27); d = np.hypot(x - u * c, y - u * e) - .024
+        q = np.hypot(x - .27 * c, y - .27 * e); h = np.maximum(h, .045 + .018 * sv(d)); h = np.maximum(h, .045 + .024 * sv(np.abs(q - .100) - .016)); h = np.maximum(h, .045 + .024 * sv(q - .022))
+        w = np.arctan2(y - .27 * e, x - .27 * c) + .5 * k; h = np.maximum(h, .045 + .012 * sv(np.maximum(np.abs(np.sin(w)) * q - .012, q - .1)))  # hélice dentro do anel
+    b = np.maximum(np.abs(x) * 1.25, np.abs(y)) - .088; h = np.maximum(h, .045 + .032 * sv(b, .02)); h = np.maximum(h, .045 + .042 * np.sqrt(np.clip(1 - (R / .05) ** 2, 0, 1)))
+    h = np.maximum(h, .045 + .022 * sv(.476 - R, .012)); h[-3:] = np.array([.062, .056, .050])[:, None]
+    esp = 1 - .006 * (.5 + .5 * np.cos(A * 90)) * (R > .5499); x, y = x * esp, y * esp; vs, fs, o = [], [], 0; i = np.arange(nr * na).reshape(nr, na); a_, b_, c_, d_ = i[:-1], i[1:], np.roll(i[1:], -1, 1), np.roll(i[:-1], -1, 1)
+    f = np.concatenate([np.stack([a_, b_, c_], -1).reshape(-1, 3), np.stack([a_, c_, d_], -1).reshape(-1, 3)])
+    for lado in (1, -1):
+        vs.append(np.stack([x * lado, h * lado, y], -1).reshape(-1, 3)); fs.append(f[:, ::-1] + o); o += nr * na
+    e0, e1 = i[-1], nr * na + i[-1][(na // 2 - np.arange(na)) % na]; fs.append(np.concatenate([np.stack([e0, e1, np.roll(e1, -1)], -1), np.stack([e0, np.roll(e1, -1), np.roll(e0, -1)], -1)]))
+    return K.faz_malha("moeda", [dict(v=np.concatenate(vs).astype("f4"), f=np.concatenate(fs))], [ouro()])
 
 
 def arco_luz(col, p, r, frente, cor, forca=16.0, t=.055):
