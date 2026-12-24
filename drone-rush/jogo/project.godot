@@ -1,0 +1,95 @@
+config_version=5
+
+[application]
+
+config/name="Drone Rush"
+config/description="Jogo de drones nativo para Android"
+config/version="0.6.0"
+run/main_scene="res://cenas/principal.tscn"
+config/features=PackedStringArray("4.8", "Mobile")
+config/icon="res://icone.png"
+boot_splash/bg_color=Color(0.035, 0.04, 0.06, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+Config="*res://scripts/config.gd"
+Comandos="*res://scripts/comandos.gd"
+Sons="*res://scripts/sons.gd"
+
+[display]
+
+window/size/viewport_width=1560
+window/size/viewport_height=720
+window/size/mode=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/energy_saving/keep_screen_on=true
+
+[importer_defaults]
+
+texture={
+"compress/mode": 2,
+"compress/high_quality": true,
+"mipmaps/generate": true,
+"detect_3d/compress_to": 0
+}
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+
+[physics]
+
+common/physics_ticks_per_second=120
+common/physics_interpolation=true
+common/physics_jitter_fix=0.0
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=false
+textures/default_filters/anisotropic_filtering_level=2
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/use_debanding=true
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/directional_shadow/size.mobile=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=2
+lights_and_shadows/positional_shadow/atlas_size.mobile=2048
+reflections/sky_reflections/roughness_layers=6
+reflections/reflection_atlas/reflection_size=256
+reflections/reflection_atlas/reflection_count=4
+limits/global_shader_variables/buffer_size=16384
+limits/opengl/max_lights_per_object=8
+
+[shader_globals]
+
+g_noite={
+"type": "float",
+"value": 0.0
+}
+g_lampada={
+"type": "float",
+"value": 0.35
+}
+g_vento={
+"type": "float",
+"value": 1.0
+}
+g_batida={
+"type": "float",
+"value": 0.0
+}
+g_capim_alcance={
+"type": "float",
+"value": 45.0
+}
+g_drone={
+"type": "vec3",
+"value": Vector3(0, 100, 0)
+}

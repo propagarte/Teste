@@ -1,0 +1,312 @@
+class_name Festival
+extends Node3D
+## Festival Aurora: palco, telões, refletores com feixe, fogos, roda-gigante e público no compasso.
+
+const BPM := 124.0
+const CORES := [Color(1.0, 0.18, 0.42), Color(0.10, 0.75, 1.0), Color(1.0, 0.62, 0.10), Color(0.55, 0.22, 1.0), Color(0.15, 1.0, 0.55)]
+
+var mundo: Mundo
+var musica: AudioStreamPlayer3D
+var plateia: AudioStreamPlayer3D
+var batida := 0.0
+var _feixes: Array[Dictionary] = []
+var _roda: Node3D
+var _gondolas: Array[MeshInstance3D] = []
+var _raio := 13.0
+var _spots: Array[SpotLight3D] = []
+var _omni: OmniLight3D
+var _fogos: Array[GPUParticles3D] = []
+var _clarao: OmniLight3D
+var _t_fogos := 6.0
+var _palco := Vector3.ZERO
+var _tempo_livre := 0.0
+var _aceso := true
+
+
+func monta(d: Dictionary) -> void:
+	var f: Dictionary = d.festival
+	_palco = Mundo.v3(f.palco)
+	var t := Mundo.giro(0, _palco)
+	mundo.poe("palco", t, Color.WHITE, Color(0.75, 0.05, 0.08))
+	mundo.poe("portal", Mundo.giro(0, Mundo.v3(f.portal)))
+	for z in [0.56, -0.56]:
+		var l := Label3D.new()
+		l.text = "FESTIVAL AURORA"
+		l.font = load("res://fontes/barlow-condensed-latin-800-normal.woff2")
+		l.font_size = 220
+		l.pixel_size = 0.0078
+		l.outline_size = 0
+		l.modulate = Color(3.2, 2.9, 2.6)
+		l.position = Mundo.v3(f.portal) + Vector3(0, 7.65, z)
+		l.rotation.y = 0.0 if z > 0 else PI
+		add_child(l)
+	for p in f.torres:
+		mundo.poe("torre_som", Mundo.giro(0, Mundo.v3(p)))
+	for b in f.barracas:
+		mundo.poe("barraca", Mundo.giro(b[3], Vector3(b[0], 0, b[2])))
+	_monta_roda(Mundo.v3(f.roda))
+	_monta_luzes(t)
+	_monta_gente(d, t)
+	_monta_fogos()
+	musica = Sons.no_espaco(self, "show", _palco + Vector3(0, 7, 6), 26.0, 420.0, "Musica")
+	musica.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	musica.panning_strength = 0.6
+	plateia = Sons.no_espaco(self, "publico", _palco + Vector3(0, 2, 30), 11.0, 120.0)
+
+
+func _monta_roda(p: Vector3) -> void:
+	mundo.poe("roda_base", Mundo.giro(0, p))
+	var r := mundo.peca("roda_gigante")
+	_raio = r.dados.pontos.raio
+	_roda = Node3D.new()
+	_roda.position = p + Vector3(0, 15.0, 0)
+	add_child(_roda)
+	var m := MeshInstance3D.new()
+	m.mesh = r.malha
+	_roda.add_child(m)
+	var n: int = r.dados.pontos.gondolas
+	for i in n:
+		var g := MeshInstance3D.new()
+		g.mesh = mundo.peca("gondola").malha
+		g.set_instance_shader_parameter("cor_tinta", CORES[i % 5])
+		add_child(g)
+		_gondolas.append(g)
+
+
+func _cone(comp: float, r0: float, r1: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 20
+	for i in n:
+		var a0 := TAU * i / n
+		var a1 := TAU * (i + 1) / n
+		var q := [[a0, 0.0], [a1, 0.0], [a1, 1.0], [a0, 0.0], [a1, 1.0], [a0, 1.0]]
+		for v in q:
+			var r := lerpf(r0, r1, v[1])
+			st.set_normal(Vector3(cos(v[0]), sin(v[0]), 0.0))
+			st.set_uv(Vector2(v[0] / TAU, v[1]))
+			st.add_vertex(Vector3(cos(v[0]) * r, sin(v[0]) * r, -comp * v[1]))
+	return st.commit()
+
+
+func _monta_luzes(t: Transform3D) -> void:
+	var pt: Dictionary = mundo.peca("palco").dados.pontos
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/feixe.gdshader")
+	mat.set_shader_parameter("t_ruido", Materiais.tex("ruido"))
+	var cone := _cone(46.0, 0.14, 2.6)
+	cone.surface_set_material(0, mat)
+	var fino := _cone(70.0, 0.05, 0.9)
+	fino.surface_set_material(0, mat)
+	var corpo: Mesh = mundo.peca("refletor").malha
+	var i := 0
+	for grupo in ["refletores", "laterais", "piso"]:
+		for p in pt[grupo]:
+			var n := Node3D.new()
+			n.position = t * Mundo.v3(p)
+			add_child(n)
+			var c := MeshInstance3D.new()
+			c.mesh = corpo
+			n.add_child(c)
+			var b := MeshInstance3D.new()
+			b.mesh = fino if grupo == "laterais" else cone
+			b.position.z = -0.24
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(b)
+			_feixes.append({no = n, feixe = b, grupo = grupo, i = i, x = float(p[0])})
+			i += 1
+	# luzes reais: banho do palco e varredura do público
+	for k in 5:
+		var s := SpotLight3D.new()
+		s.position = t * Vector3([-11.0, 0.0, 11.0, -13.0, 13.0][k], 13.2, 7.0)
+		s.spot_range = 62.0 if k > 2 else 24.0
+		s.spot_angle = 24.0 if k > 2 else 38.0
+		s.spot_angle_attenuation = 1.4
+		s.shadow_enabled = false
+		add_child(s)
+		_spots.append(s)
+	_omni = OmniLight3D.new()
+	_omni.position = t * Vector3(0, 7.5, 9.0)
+	_omni.omni_range = 46.0
+	_omni.omni_attenuation = 1.2
+	add_child(_omni)
+
+
+func _monta_gente(d: Dictionary, t: Transform3D) -> void:
+	var poses := ["gente_maos_alto", "gente_salto", "gente_celular", "gente_danca", "gente_parado"]
+	var tons := [Color(0.62, 0.08, 0.10), Color(0.08, 0.18, 0.42), Color(0.85, 0.83, 0.78), Color(0.06, 0.06, 0.07), Color(0.80, 0.48, 0.08), Color(0.10, 0.36, 0.26), Color(0.48, 0.12, 0.36), Color(0.30, 0.45, 0.60)]
+	var gr := {}
+	var i := 0
+	for g in d.gente:
+		var ch := "%d|%d" % [g[0], floori(g[2] / 14.0)]
+		if not gr.has(ch):
+			gr[ch] = [[], []]
+		gr[ch][0].append(Transform3D(Basis(Vector3.UP, g[3]).scaled(Vector3.ONE * g[4]), Vector3(g[1], 0.0, g[2])))
+		var c: Color = tons[(i * 7 + int(g[1] * 3.0)) % 8]
+		c.a = fposmod(i * 0.618, 1.0)
+		gr[ch][1].append(c)
+		i += 1
+	for ch in gr:
+		var m := mundo.multi(mundo.peca(poses[int(ch.get_slice("|", 0))]).malha, gr[ch][0], gr[ch][1])
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.lod_bias = 0.6
+	var calmo: ShaderMaterial = Materiais.pega("gente").duplicate()
+	calmo.set_shader_parameter("animacao", 0.10)
+	var pg := {}
+	for g in d.passeio:
+		if not pg.has(g[0]):
+			pg[g[0]] = [[], []]
+		pg[g[0]][0].append(Transform3D(Basis(Vector3.UP, g[3]).scaled(Vector3.ONE * g[4]), Vector3(g[1], 0.0, g[2])))
+		var c: Color = tons[(i * 5) % 8]
+		c.a = fposmod(i * 0.618, 1.0)
+		pg[g[0]][1].append(c)
+		i += 1
+	for k in pg:
+		var m := mundo.multi(mundo.peca(poses[int(k)]).malha, pg[k][0], pg[k][1])
+		m.material_override = calmo
+	# banda
+	var art: Array = mundo.peca("palco").dados.pontos.artistas
+	var quem := ["gente_celular", "gente_guitarra", "gente_guitarra", "gente_danca", "gente_danca", "gente_guitarra"]
+	for k in art.size():
+		var tr := t * Transform3D(Basis(Vector3.UP, 0.0), Mundo.v3(art[k]))
+		mundo.multi(mundo.peca(quem[k]).malha, [tr], [Color([0.9, 0.05, 0.05, 0.85, 0.1, 0.5][k], [0.75, 0.05, 0.3, 0.1, 0.1, 0.05][k], [0.2, 0.07, 0.5, 0.1, 0.12, 0.45][k], k * 0.17)])
+
+
+func _monta_fogos() -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(0.55, 0.55)
+	var g := GradientTexture2D.new()
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5, 0.5)
+	g.fill_to = Vector2(1.0, 0.5)
+	g.gradient = Gradient.new()
+	g.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.25), Color(1, 1, 1, 0)])
+	g.gradient.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = g
+	m.vertex_color_use_as_albedo = true
+	m.disable_fog = true
+	q.material = m
+	for i in 6:
+		var p := GPUParticles3D.new()
+		p.amount = 240
+		p.lifetime = 2.6
+		p.one_shot = true
+		p.emitting = false
+		p.explosiveness = 0.97
+		p.draw_pass_1 = q
+		p.visibility_aabb = AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80))
+		var pm := ParticleProcessMaterial.new()
+		pm.direction = Vector3.UP
+		pm.spread = 180.0
+		pm.initial_velocity_min = 15.0
+		pm.initial_velocity_max = 21.0
+		pm.damping_min = 7.0
+		pm.damping_max = 9.5
+		pm.gravity = Vector3(0, -4.2, 0)
+		pm.scale_min = 0.6
+		pm.scale_max = 1.25
+		p.process_material = pm
+		add_child(p)
+		_fogos.append(p)
+	_clarao = OmniLight3D.new()
+	_clarao.omni_range = 130.0
+	_clarao.light_energy = 0.0
+	add_child(_clarao)
+
+
+## Dispara uma queima; usada também nas capturas.
+func solta_fogos(n := 3) -> void:
+	for i in n:
+		var p := _fogos.pop_front() as GPUParticles3D
+		_fogos.append(p)
+		var c: Color = CORES[randi() % 5].lerp(Color(1.0, 0.85, 0.5), randf() * 0.5)
+		var gr := GradientTexture1D.new()
+		gr.gradient = Gradient.new()
+		gr.gradient.colors = PackedColorArray([Color(4.0, 3.8, 3.2), Color(c.r * 3.4, c.g * 3.4, c.b * 3.4), Color(c.r * 1.4, c.g * 1.2, c.b * 1.2, 0.8), Color(c.r * 0.4, c.g * 0.2, c.b * 0.2, 0.0)])
+		gr.gradient.offsets = PackedFloat32Array([0.0, 0.12, 0.62, 1.0])
+		(p.process_material as ParticleProcessMaterial).color_ramp = gr
+		p.position = _palco + Vector3(randf_range(-46, 46), randf_range(38, 58), randf_range(-48, -20))
+		get_tree().create_timer(i * randf_range(0.18, 0.5)).timeout.connect(func():
+			p.restart()
+			p.emitting = true
+			_clarao.position = p.position
+			_clarao.light_color = c
+			_clarao.light_energy = 7.0
+			var a := AudioStreamPlayer3D.new()
+			a.stream = Sons.fluxo("fogos")
+			a.unit_size = 40.0
+			a.max_distance = 600.0
+			a.bus = "Efeitos"
+			a.pitch_scale = randf_range(0.85, 1.15)
+			p.add_child(a)
+			a.play()
+			a.finished.connect(a.queue_free))
+
+
+func atualiza(cam: Vector3, dt: float, noite: float) -> void:
+	if musica.playing:
+		var pos := musica.get_playback_position() + AudioServer.get_time_since_last_mix()
+		batida = pos * BPM / 60.0
+	else:
+		_tempo_livre += dt
+		batida = _tempo_livre * BPM / 60.0
+	RenderingServer.global_shader_parameter_set("g_batida", batida)
+	var perto := cam.distance_to(_palco) < 330.0
+	if perto != _aceso:
+		_aceso = perto
+		for f in _feixes:
+			f.feixe.visible = perto
+	var ang := batida * 0.012
+	_roda.rotation.z = ang
+	for i in _gondolas.size():
+		var a := ang + TAU * i / _gondolas.size()
+		_gondolas[i].position = _roda.position + Vector3(cos(a) * _raio, sin(a) * _raio, 0.0)
+		_gondolas[i].rotation.z = sin(batida * 0.35 + i) * 0.05
+	_clarao.light_energy = maxf(0.0, _clarao.light_energy - dt * 9.0)
+	if not perto:
+		return
+	var parte := int(batida / 32.0) % 4
+	var pulso := exp(-fposmod(batida, 1.0) * 3.0)
+	var forca := lerpf(0.25, 1.0, noite)
+	for f in _feixes:
+		var no: Node3D = f.no
+		var i: int = f.i
+		var lado := signf(f.x) if absf(f.x) > 0.1 else 1.0
+		var b := batida * 0.25
+		var az := 0.0
+		var el := 0.0
+		match f.grupo:
+			"refletores":
+				az = [sin(b * PI * 0.5 + i * 0.35) * 0.75, lado * (0.35 + 0.3 * sin(b * PI)), sin(b * PI * 0.25) * 0.9, (i % 9 - 4) * 0.17 + sin(b * PI) * 0.12][parte]
+				el = [-0.50 + 0.30 * cos(b * PI * 0.5 + i * 0.35), -0.55 - 0.25 * sin(b * PI * 0.5), -0.25 + 0.35 * sin(b * PI * 0.5 + i), -0.42 + 0.2 * cos(b * PI)][parte]
+			"laterais":
+				az = -lado * (0.35 + 0.35 * sin(b * PI * 0.5 + i))
+				el = 0.12 + 0.22 * sin(b * PI + i * 1.3)
+			"piso":
+				az = (f.x * 0.055) + 0.35 * sin(b * PI * 0.5 + i * 0.7)
+				el = 0.95 + 0.25 * cos(b * PI * 0.5 + i * 0.5)
+		# -Z do refletor aponta para o público (+Z do mundo)
+		no.rotation = Vector3(el, PI + az, 0.0)
+		var c: Color = CORES[(int(batida / 16.0) + (i % 2)) % 5]
+		var br := 0.27 if f.grupo != "laterais" else 0.60
+		if parte == 3 and f.grupo == "refletores":
+			br *= 0.25 + pulso * 1.2
+		c.a = br * forca
+		f.feixe.set_instance_shader_parameter("cor", Vector4(c.r, c.g, c.b, c.a))
+	for k in _spots.size():
+		var s := _spots[k]
+		s.light_color = CORES[(int(batida / 16.0) + k) % 5]
+		s.light_energy = (7.0 if k < 3 else 16.0) * forca * (0.65 + 0.35 * pulso)
+		var alvo := _palco + (Vector3(s.position.x * 0.5, 2.0, -1.0) if k < 3 else Vector3(sin(batida * 0.2 + k * 2.0) * 22.0, 1.0, 34.0 + 12.0 * cos(batida * 0.15 + k)))
+		s.look_at(alvo, Vector3.UP)
+	_omni.light_color = CORES[int(batida / 16.0) % 5].lerp(Color(1.0, 0.75, 0.6), 0.45)
+	_omni.light_energy = (1.6 + 0.9 * pulso) * forca
+	_t_fogos -= dt
+	if _t_fogos <= 0.0 and noite > 0.6:
+		_t_fogos = randf_range(9.0, 17.0)
+		solta_fogos(randi_range(2, 5))

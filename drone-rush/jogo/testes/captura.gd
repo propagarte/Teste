@@ -1,0 +1,116 @@
+extends Node
+## Gera imagens do jogo para conferência: godot --path jogo res://testes/captura.tscn -- pasta cena1 cena2 ...
+
+const CENAS := {
+	"menu": {menu = "menu"},
+	"hangar": {menu = "hangar"},
+	"ajustes": {menu = "ajustes"},
+	"decolagem": {p = Vector3(0, 5, 23), r = 0.0, fpv = true},
+	"terceira": {p = Vector3(1.0, 4.2, 6), r = 0.12, fpv = false},
+	"rua": {p = Vector3(-1.5, 2.6, 4), r = 0.0, fpv = false, vel = Vector3(0, 0, -9), inc = 6.0},
+	"casa": {p = Vector3(0.4, 1.9, -36.2), r = 0.35, fpv = true, inc = -4.0},
+	"porta": {p = Vector3(0, 1.7, -27.0), r = 0.0, fpv = false},
+	"praca": {p = Vector3(-24, 5, -56), r = 0.7, fpv = false, inc = 4.0},
+	"igreja": {p = Vector3(-33, 6, -56), r = 0.0, fpv = false, inc = 8.0},
+	"ponte": {p = Vector3(-26, 4.5, -128), r = -0.7, fpv = false, inc = 0.0},
+	"arco_ponte": {p = Vector3(-14, 0.6, -152), r = -PI / 2, fpv = false, inc = 3.0},
+	"alto": {p = Vector3(20, 46, 60), r = 0.18, fpv = true, inc = -20.0},
+	"portal": {p = Vector3(0, 5, -190), r = 0.0, fpv = false, inc = 4.0},
+	"festival": {p = Vector3(0, 9, -285), r = 0.0, fpv = false, inc = 2.0, fogos = true},
+	"palco": {p = Vector3(-14, 6.5, -318), r = -0.45, fpv = false, inc = 6.0},
+	"roda": {p = Vector3(34, 14, -262), r = -0.7, fpv = false, inc = 3.0, fogos = true},
+	"manha": {p = Vector3(-6, 7, 14), r = 0.1, fpv = true, inc = -3.0, luz = 3},
+	"noite": {p = Vector3(1.0, 3.6, 2), r = 0.1, fpv = false, luz = 2},
+	"corrida": {p = Vector3(-6, 6.2, -23), r = 0.95, fpv = false, modo = "corrida", arco = 2},
+	"perto": {livre = Vector3(0.75, 4.5, 5.0), alvo = Vector3(0, 4.18, 6), p = Vector3(0, 4.2, 6), r = 0.0, fpv = false},
+	"mapa": {p = Vector3(0, 5, 23), r = 0.0, fpv = true, painel = "mapa"},
+	"pausa": {p = Vector3(0, 5, 23), r = 0.0, fpv = false, painel = "pausa"},
+}
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	var pasta := a[0]
+	Config.d = Config.PADRAO.duplicate(true)
+	Config.d.adaptavel = false
+	var quais: Array = []
+	for x in a.slice(1):
+		if "=" in x:
+			var k := x.get_slice("=", 0)
+			Config.d[k] = int(x.get_slice("=", 1))
+		else:
+			quais.append(x)
+	if quais.is_empty():
+		quais = CENAS.keys()
+	seed(7)
+	var j: Node3D = (load("res://cenas/principal.tscn") as PackedScene).instantiate()
+	add_child(j)
+	var t0 := Time.get_ticks_msec()
+	var et := ""
+	while not j.pronto:
+		await get_tree().process_frame
+		if j.tela._carga.text != et:
+			et = j.tela._carga.text
+			print("%6.1f s  %s" % [(Time.get_ticks_msec() - t0) / 1000.0, et])
+	print("carregou em %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	for n: String in quais:
+		t0 = Time.get_ticks_msec()
+		var c: Dictionary = CENAS[n]
+		Config.d.luz = c.get("luz", 0)
+		if c.has("menu"):
+			j.menu()
+			if c.menu != "menu":
+				j.tela.abre(c.menu)
+			get_viewport().disable_3d = true
+			for i in 8:
+				await get_tree().process_frame
+			get_viewport().disable_3d = false
+			await get_tree().process_frame
+		else:
+			j.comeca("livre")
+			j.camera.fpv = c.fpv
+			j.drone.coloca(c.p, c.r)
+			if c.has("modo"):
+				j.modo = c.modo
+				j.hud.modo = c.modo
+				j.hud.destino = null
+				j.corrida.prepara(c.p)
+				j.corrida.atual = c.arco
+				j.corrida._pinta()
+				j.corrida.tempo = 14.62
+				j.corrida.larga()
+			j.camera.aplica_visao()
+			j.camera._alvo_inc = c.get("inc", 0.0)
+			j.mundo.atualiza(c.p, 0.0, true)
+			j.clima.atualiza(c.p, true)
+			if c.has("vel"):
+				j.drone.vel = c.vel
+			if c.has("livre"):
+				j.camera.drone = null
+				j.hud.visible = false
+				j.camera.global_position = c.livre
+				j.camera.look_at(c.alvo)
+				j.camera.fov = 45.0
+			get_viewport().disable_3d = true
+			for i in (3 if c.has("vel") else 10):
+				await get_tree().process_frame
+			get_viewport().disable_3d = false
+			await get_tree().process_frame
+			if c.get("fogos", false):
+				j.mundo.festival.solta_fogos(6)
+				for i in 5: # com --fixed-fps 3, cerca de 1,6 s de queima
+					await get_tree().process_frame
+			if c.has("painel"):
+				j.pausa(true, c.painel)
+				for i in 2:
+					await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [pasta, n])
+		if c.has("livre"):
+			j.camera.drone = j.drone
+		var v := get_viewport().get_viewport_rid()
+		print("%s  %.1f s  objetos %d  chamadas %d  triângulos %d" % [n, (Time.get_ticks_msec() - t0) / 1000.0,
+			RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME),
+			RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+			RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+	get_tree().quit()

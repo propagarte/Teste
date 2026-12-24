@@ -1,0 +1,221 @@
+"""Sintetiza todos os sons e a música do jogo. Nada é amostrado de terceiros.
+Uso: python sons.py <pasta de saída>"""
+import sys, os, subprocess
+import numpy as np
+from scipy.signal import butter, sosfilt, sosfiltfilt
+
+SR = 44100
+rng = np.random.default_rng(9)
+T = lambda s: np.arange(int(s * SR)) / SR
+
+
+def passa(x, lo=None, hi=None, o=2):
+    if lo:
+        x = sosfilt(butter(o, lo, "high", fs=SR, output="sos"), x, axis=0)
+    if hi:
+        x = sosfilt(butter(o, hi, "low", fs=SR, output="sos"), x, axis=0)
+    return x
+
+
+def laco(x, f=.25):
+    """Emenda o fim no começo para repetir sem clique."""
+    n = int(f * SR)
+    r = np.linspace(0, 1, n)
+    r = r[:, None] if x.ndim == 2 else r
+    y = x[:-n].copy()
+    y[:n] = x[:n] * np.sqrt(r) + x[-n:] * np.sqrt(1 - r)
+    return y
+
+
+def salva(nome, x, pico=.85, q=5):
+    x = x / (np.abs(x).max() + 1e-9) * pico
+    ch = 1 if x.ndim == 1 else x.shape[1]
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "-", "-c:a", "libvorbis", "-q:a", str(q), f"{sys.argv[1]}/{nome}.ogg"], stdin=subprocess.PIPE)
+    p.communicate(x.astype(np.float32).tobytes())
+    print("  ", nome, f"{len(x) / SR:.1f}s", flush=True)
+
+
+def motor():
+    t = T(3.25)
+    x = np.zeros_like(t)
+    for k, f0 in enumerate((187, 189.6, 192.2, 185.3)):  # quatro motores levemente desafinados
+        fm = f0 * (1 + .004 * np.sin(2 * np.pi * (1.0 + .37 * k) * t + k))
+        ph = 2 * np.pi * np.cumsum(fm) / SR
+        for h, a in ((1, .55), (2, .8), (3, 1.0), (4, .42), (6, .5), (9, .28), (12, .2), (18, .10), (24, .06)):
+            x += a * np.sin(h * ph + k * h)
+    ar = passa(rng.standard_normal(len(t)), 500, 5200) * (1 + .5 * np.sin(2 * np.pi * 189 * 3 * t))
+    return laco(passa(x, 120, 7500) * .5 + ar * 1.6)
+
+
+def vento():
+    t = T(6.5)
+    x = passa(rng.standard_normal(len(t)), 90, 900) * (1 + .35 * np.sin(2 * np.pi * .31 * t) + .2 * np.sin(2 * np.pi * .73 * t + 1))
+    return laco(x + .25 * passa(rng.standard_normal(len(t)), 900, 3500), .5)
+
+
+def sino(f, d=1.8, br=1.0):
+    t = T(d)
+    return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t * k) for r, a, k in ((1, 1, 2.6), (2.0, .45 * br, 3.6), (3.01, .28 * br, 5), (4.2, .14 * br, 8), (.5, .2, 2))) * np.minimum(1, t * 400)
+
+
+def batida_colisao():
+    t = T(.5)
+    x = np.sin(2 * np.pi * (95 * np.exp(-t * 9) + 45) * t) * np.exp(-t * 14) * 1.3
+    return x + passa(rng.standard_normal(len(t)), 700, 6000) * np.exp(-t * 38) * .8
+
+
+def vila():
+    """Fim de tarde: grilos, pássaros e folhas."""
+    n = 14.5
+    t = T(n)
+    L = np.zeros((len(t), 2))
+    folhas = passa(rng.standard_normal((len(t), 2)), 700, 4500) * (.55 + .3 * np.sin(2 * np.pi * .13 * t + 1) + .15 * np.sin(2 * np.pi * .41 * t))[:, None] * .10
+    L += folhas
+    for f, r, p, v in ((4350, 27, .25, .020), (4900, 33, .78, .016), (3900, 22, .55, .012)):
+        env = np.clip(np.sin(2 * np.pi * r * t), 0, 1) ** 2 * (np.sin(2 * np.pi * .9 * t * (1 + .1 * p)) > -.2)
+        s = np.sin(2 * np.pi * f * t) * passa(env.astype(float), None, 300)
+        L += np.stack([s * (1 - p), s * p], 1) * v * 3
+    for _ in range(15):  # pássaros
+        i = int(rng.uniform(.5, n - 1.4) * SR)
+        base, p = rng.uniform(2300, 3900), rng.uniform(.1, .9)
+        for k in range(rng.integers(2, 6)):
+            tt = T(rng.uniform(.06, .13))
+            f = base * (1 + .18 * np.sin(np.pi * tt / tt[-1] * rng.uniform(.8, 2)) + rng.uniform(-.06, .06))
+            s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * tt / tt[-1]) ** 2 * .055
+            j = i + int(k * rng.uniform(.11, .17) * SR)
+            L[j:j + len(s)] += np.stack([s * (1 - p), s * p], 1)[:max(0, len(L) - j)]
+    return laco(L, .5)
+
+
+def publico():
+    t = T(8.5)
+    L = np.zeros((len(t), 2))
+    for c in range(2):
+        x = passa(rng.standard_normal(len(t)), 350, 2600)
+        for f, b in ((620, 200), (1150, 260), (2300, 500)):
+            x += 1.4 * passa(rng.standard_normal(len(t)), f - b / 2, f + b / 2) * (1 + .5 * np.sin(2 * np.pi * rng.uniform(.1, .5) * t + c))
+        L[:, c] = x
+    for _ in range(34):  # assobios e gritos
+        i, d = int(rng.uniform(0, 7.5) * SR), rng.uniform(.25, .7)
+        tt = T(d)
+        f = rng.uniform(700, 1700) * (1 + .22 * np.sin(np.pi * tt / d) + .015 * np.sin(2 * np.pi * 6 * tt))
+        s = (np.sin(2 * np.pi * np.cumsum(f) / SR) + .4 * np.sin(4 * np.pi * np.cumsum(f) / SR)) * np.sin(np.pi * tt / d) * .5
+        p = rng.uniform(.1, .9)
+        L[i:i + len(s)] += np.stack([s * (1 - p), s * p], 1)
+    return laco(L, .6)
+
+
+def agua():
+    x = passa(rng.standard_normal((int(5.5 * SR), 2)), 600, 7000)
+    m = np.abs(passa(rng.standard_normal((len(x), 2)), 6, 40))
+    return laco(x * (.5 + m / m.max()), .4)
+
+
+def show():
+    """Música original do Aurora: 124 bpm, lá menor, 32 compassos (~62 s), em laço."""
+    bpm = 124
+    b = 60 / bpm
+    n = int(32 * 4 * b * SR)
+    mix = np.zeros((n + SR * 3, 2))
+    hz = lambda m: 440 * 2 ** ((m - 69) / 12)
+
+    def poe(s, t, v=1.0, p=.5):
+        i = int(t * SR)
+        s = s if s.ndim == 2 else np.stack([s * np.cos(p * np.pi / 2), s * np.sin(p * np.pi / 2)], 1) * 1.2
+        k = min(len(s), len(mix) - i)
+        mix[i:i + k] += s[:k] * v
+    tt = T(.42)
+    bumbo = np.sin(2 * np.pi * np.cumsum(48 + 130 * np.exp(-tt * 34)) / SR) * np.exp(-tt * 7.5) + .12 * passa(rng.standard_normal(len(tt)), 2500) * np.exp(-tt * 180)
+    tt = T(.32)
+    palma = passa(rng.standard_normal((len(tt), 2)), 900, 7500) * (np.exp(-tt * 16) * (1 + .6 * (np.sin(2 * np.pi * 85 * tt) > 0) * (tt < .035)))[:, None]
+    tt = T(.05)
+    chim = passa(rng.standard_normal(len(tt)), 8000) * np.exp(-tt * 90)
+    tt = T(.24)
+    chim_a = passa(rng.standard_normal(len(tt)), 7000) * np.exp(-tt * 15)
+
+    def serra(f, d, det=.006, vozes=5):
+        t = T(d)
+        s = np.zeros((len(t), 2))
+        for k in range(vozes):
+            q = (k / (vozes - 1) - .5) * 2
+            ph = (f * (1 + det * q) * t + rng.random()) % 1
+            w = 2 * ph - 1
+            s += np.stack([w * (.5 - .4 * q), w * (.5 + .4 * q)], 1)
+        return s / vozes
+    prog = [(57, (0, 3, 7, 10)), (53, (0, 4, 7, 11)), (60, (0, 4, 7, 11)), (55, (0, 4, 7, 9))]  # Am7 F7M C7M G6
+    mel = [(0, 76), (.75, 79), (1.5, 81), (2.5, 79), (3, 76), (4, 72), (4.75, 76), (5.5, 77), (6.5, 76), (7, 72), (8, 79), (8.75, 83), (9.5, 84), (10.5, 83), (11, 79), (12, 74), (12.75, 79), (13.5, 81), (14.5, 83), (15.5, 79)]
+    for c in range(32):
+        t0 = c * 4 * b
+        raiz, ac = prog[c % 4]
+        cheio_ = c >= 8 and not 20 <= c < 24
+        if not 20 <= c < 23:
+            for k in range(4):
+                poe(bumbo, t0 + k * b, .95)
+        if c >= 4 and not 20 <= c < 24:
+            for k in (1, 3):
+                poe(palma, t0 + k * b, .42)
+            for k in range(8):
+                poe(chim_a if k % 2 else chim, t0 + (k + 0) * b / 2, .17 if k % 2 else .2, .62)
+            for k in range(16):
+                if (k * 7 + c) % 5 < 2:
+                    poe(chim, t0 + k * b / 4, .13, .3)
+        duck = lambda d, o=0: (.28 + .72 * np.clip(((T(d) + o) % b) / b * 1.7, 0, 1))[:, None] if not 20 <= c < 24 else np.ones((len(T(d)), 1))
+        for q in ac:  # acordes
+            s = serra(hz(raiz + q), 4 * b)
+            s = passa(s, 180, 900 + 2600 * (cheio_ or 20 <= c < 24) * (.5 + .5 * np.sin(c * .8)))
+            poe(s * duck(4 * b) * np.minimum(1, T(4 * b) * 30)[:, None], t0, .20)
+        if c >= 4:  # baixo sincopado
+            for k in (0, .75, 1.5, 2, 2.75, 3.5):
+                t = T(b * .62)
+                f = hz(raiz - 24 + (12 if k in (1.5, 3.5) else 0))
+                s = np.tanh(2.2 * (np.sin(2 * np.pi * f * t) + .5 * np.sin(4 * np.pi * f * t))) * np.exp(-t * 3.5) * np.minimum(1, t * 300)
+                poe(passa(s, None, 900), t0 + k * b, .34)
+        if c >= 2:  # arpejo
+            for k in range(16):
+                t = T(.30)
+                f = hz(raiz + 12 + ac[(k * 3) % 4] + (12 if k % 8 > 4 else 0))
+                s = (np.sin(2 * np.pi * f * t) + .35 * np.sign(np.sin(2 * np.pi * f * t))) * np.exp(-t * 13) * np.minimum(1, t * 500)
+                for e, (dt, v) in enumerate(((0, .12), (b * .75, .055), (b * 1.5, .028))):
+                    poe(passa(s, 300, 5000), t0 + k * b / 4 + dt, v, .25 + .5 * ((k + e) % 2))
+        if (c >= 12) and c % 4 == 0 and not 20 <= c < 24:  # melodia
+            for k, m_ in mel:
+                t = T(b * .95)
+                vib = 1 + .006 * np.sin(2 * np.pi * 5.5 * t) * np.minimum(1, t * 4)
+                ph = 2 * np.pi * np.cumsum(hz(m_) * vib) / SR
+                s = (np.sin(ph) + .5 * np.sin(2 * ph) + .3 * np.sin(3 * ph) + .15 * np.sin(5 * ph)) * np.minimum(1, t * 60) * np.exp(-t * 2.2)
+                for dt, v, p in ((0, .17, .5), (b * .75, .07, .2), (b * 1.5, .04, .8)):
+                    poe(s, t0 + k * b + dt, v, p)
+        if c == 23:  # subida
+            t = T(4 * b)
+            poe(passa(rng.standard_normal((len(t), 2)), 1200) * (t / t[-1])[:, None] ** 2, t0, .28)
+    mix[:SR * 3] += mix[n:n + SR * 3]
+    return np.tanh(mix[:n] * 1.15)
+
+
+def fogos():
+    t = T(2.6)
+    x = passa(rng.standard_normal(len(t)), 40, 700) * np.exp(-t * 3.2) * 1.8
+    est = np.zeros_like(t)
+    for _ in range(90):
+        i = int((.18 + rng.exponential(.45)) * SR)
+        if i < len(t) - 900:
+            est[i:i + 800] += rng.standard_normal(800) * np.exp(-np.arange(800) / 110) * rng.uniform(.2, .7)
+    return x + passa(est, 1500, 9000) * .8
+
+
+if __name__ == "__main__":
+    os.makedirs(sys.argv[1], exist_ok=True)
+    salva("motor", motor())
+    salva("vento", vento())
+    salva("colisao", batida_colisao())
+    salva("vila", vila(), .6)
+    salva("publico", publico(), .7)
+    salva("agua", agua(), .5)
+    salva("show", show(), .92, 6)
+    salva("fogos", fogos())
+    salva("sino_igreja", sino(233, 5.0, 1.5) + .6 * sino(311, 5.0) * .5)
+    salva("arco", sino(880, 1.4), .6)
+    salva("centro", np.concatenate([sino(1318.5, .09), sino(1760, 1.4)]), .55)
+    t = T(.07)
+    salva("toque", np.sin(2 * np.pi * 1250 * t) * np.exp(-t * 90) + .4 * np.sin(2 * np.pi * 2500 * t) * np.exp(-t * 130), .4)
+    salva("fim", sum(np.pad(sino(f, 2.2), (int(i * .13 * SR), int((4 - i) * .13 * SR))) for i, f in enumerate((523.3, 659.3, 784, 987.8, 1046.5))), .7)

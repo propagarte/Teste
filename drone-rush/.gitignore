@@ -1,0 +1,5 @@
+.godot/
+*.apk
+*.idsig
+/saida/
+__pycache__/

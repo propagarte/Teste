@@ -1,0 +1,39 @@
+// Canal e baía: ondas em três escalas, profundidade, espuma na margem e reflexo do poente.
+shader_type spatial;
+render_mode cull_disabled, specular_schlick_ggx, diffuse_lambert, depth_draw_always;
+global uniform float g_noite;
+uniform sampler2D t_onda : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_luz : filter_linear, repeat_disable;
+uniform sampler2D t_ruido : filter_linear_mipmap, repeat_enable;
+uniform vec4 area = vec4(-160.0, -480.0, 320.0, 640.0);
+varying vec3 mundo;
+
+void vertex() {
+	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	TANGENT = vec3(1.0, 0.0, 0.0);
+	BINORMAL = vec3(0.0, 0.0, 1.0);
+}
+
+void fragment() {
+	vec2 p = mundo.xz;
+	float t = TIME;
+	float dist = length(VERTEX);
+	vec2 a = texture(t_onda, p * 0.31 + vec2(t * 0.045, t * 0.021)).xy;
+	vec2 b = texture(t_onda, p * 0.117 - vec2(t * 0.022, -t * 0.017)).xy;
+	vec2 c = texture(t_onda, p * 0.023 + vec2(t * 0.006, t * 0.004)).xy;
+	vec2 n = (a * 0.38 + b * 0.40 + c * 0.42) - 0.6;
+	n *= mix(0.85, 0.20, smoothstep(10.0, 420.0, dist));
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(n.x, 1.0, -n.y)), 0.0)).xyz);
+	vec2 q = (p - area.xy) / area.zw;
+	float dentro = step(0.0, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
+	float prof = mix(3.3, texture(t_luz, q).b * 5.0, dentro);
+	float raso = exp(-prof * 1.1);
+	vec3 cor = mix(vec3(0.006, 0.030, 0.034), vec3(0.085, 0.115, 0.075), raso);
+	float r = texture(t_ruido, p * 0.16 + n * 0.12 + t * 0.012).g;
+	float esp = smoothstep(0.50, 0.0, prof + (r - 0.5) * 0.9 + sin(t * 0.9 + p.x * 0.4) * 0.07) * smoothstep(0.38, 0.62, r);
+	ALBEDO = mix(cor, vec3(0.62, 0.64, 0.62), esp * 0.7);
+	ROUGHNESS = mix(0.055 + 0.13 * smoothstep(20.0, 500.0, dist), 0.7, esp);
+	SPECULAR = 0.55;
+	METALLIC = 0.0;
+	ALPHA = clamp(smoothstep(0.02, 0.9, prof) * 0.35 + 0.62 + esp, 0.0, 1.0) * smoothstep(-0.02, 0.10, prof);
+}
