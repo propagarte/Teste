@@ -356,13 +356,13 @@ func _painel_modo(s: Vector2) -> void:
 		_txt(_f2, Vector2(s.x * 0.5, 126), "Arco %d de %d" % [mini(corrida.atual + 1, corrida.arcos.size()), corrida.arcos.size()] + ("   Recorde " + relogio(recorde) if recorde > 0.0 else ""), 17, FR, HORIZONTAL_ALIGNMENT_CENTER)
 		if corrida.atual < corrida.arcos.size():
 			var p: Vector3 = corrida.arcos[corrida.atual].p
-			_seta(p, AZ, "")
+			_seta(p, AZ, "", corrida.arcos[corrida.atual].r)
 	elif modo == "livre":
 		_txt(_f1, Vector2(64, 300), "%d/%d travessias" % [passagens, total_passagens], 20, FR)
 
 
 ## Marca um ponto do mundo; quando está fora da tela, vira seta na borda.
-func _seta(alvo: Vector3, cor: Color, nome: String) -> void:
+func _seta(alvo: Vector3, cor: Color, nome: String, raio := 0.0) -> void:
 	var s := size
 	var c := s * 0.5
 	var d := drone.global_position.distance_to(alvo)
@@ -385,6 +385,11 @@ func _seta(alvo: Vector3, cor: Color, nome: String) -> void:
 		# o texto fica do lado de dentro da seta, sem encostar nela
 		var meia := _f1.get_string_size(rot, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x * 0.5
 		_txt(_f1, p - Vector2(u.x * (meia + 26.0), u.y * 34.0) + Vector2(0, 7), rot, 20, BR, HORIZONTAL_ALIGNMENT_CENTER)
+	elif raio > 0.0:
+		# arco da corrida: só a distância, acima do anel, para o centro dourado ficar à vista
+		var topo := camera.unproject_position(alvo + Vector3.UP * (raio + 0.2)) * (s / Vector2(get_viewport_rect().size))
+		if d > 6.0:
+			_txt(_f1, Vector2(q.x, maxf(topo.y - 14.0, 150.0)), rot, 22, BR, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
 		draw_arc(q, 12, 0, TAU, 32, cor, 3.0, true)
 		_txt(_f1, q + Vector2(0, -20), rot, 20, BR, HORIZONTAL_ALIGNMENT_CENTER)

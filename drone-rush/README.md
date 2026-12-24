@@ -3,6 +3,13 @@
 Versão nativa do Drone Rush, feita para o Galaxy S24 Ultra com Godot 4.8 (Vulkan) e modelos criados no Blender.
 O plano completo, comparado item a item com o guia da V5, está em [docs/PLANO.md](docs/PLANO.md).
 
+![Casa da varanda, na Vila do Sol](docs/imagens/porta.jpg)
+
+| | |
+|---|---|
+| ![Corrida pela vila](docs/imagens/corrida.jpg) | ![Praça da Igreja](docs/imagens/igreja.jpg) |
+| ![Festival Aurora](docs/imagens/festival.jpg) | ![Menu](docs/imagens/menu.jpg) |
+
 ## Instalar no celular
 
 1. Copie o `DroneRush.apk` para o S24 Ultra (Drive, WhatsApp ou cabo) e toque nele em **Meus Arquivos**.

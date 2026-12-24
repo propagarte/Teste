@@ -37,7 +37,7 @@ func monta(lista: Array) -> void:
 			dir += (chao.call(i + 1) - chao.call(i)).normalized()
 		dir = dir.normalized()
 		var t := TorusMesh.new()
-		t.outer_radius = a[3] + 0.13
+		t.outer_radius = a[3] + 0.17
 		t.inner_radius = a[3]
 		t.rings = 48
 		t.ring_segments = 12
@@ -50,8 +50,8 @@ func monta(lista: Array) -> void:
 		add_child(m)
 		# o centro dourado: acertar aqui vale a harmonia
 		var tc := TorusMesh.new()
-		tc.outer_radius = 0.66
-		tc.inner_radius = 0.61
+		tc.outer_radius = CENTRO + 0.07
+		tc.inner_radius = CENTRO - 0.02
 		tc.rings = 32
 		tc.ring_segments = 8
 		var mc := MeshInstance3D.new()

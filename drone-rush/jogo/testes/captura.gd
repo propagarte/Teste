@@ -22,7 +22,7 @@ const CENAS := {
 	"roda": {p = Vector3(34, 14, -262), r = -0.7, fpv = false, inc = 3.0, fogos = true},
 	"manha": {p = Vector3(-6, 7, 14), r = 0.1, fpv = true, inc = -3.0, luz = 3},
 	"noite": {p = Vector3(1.0, 3.6, 2), r = 0.1, fpv = false, luz = 2},
-	"corrida": {p = Vector3(-6, 6.2, -23), r = 0.95, fpv = false, modo = "corrida", arco = 2},
+	"corrida": {p = Vector3(-13, 7.4, -30), r = 0.95, fpv = false, modo = "corrida", arco = 2},
 	"perto": {livre = Vector3(0.75, 4.5, 5.0), alvo = Vector3(0, 4.18, 6), p = Vector3(0, 4.2, 6), r = 0.0, fpv = false},
 	"mapa": {p = Vector3(0, 5, 23), r = 0.0, fpv = true, painel = "mapa"},
 	"pausa": {p = Vector3(0, 5, 23), r = 0.0, fpv = false, painel = "pausa"},
