@@ -4,7 +4,8 @@ const VISTAS := {
 	"decolagem": [Vector3(0, 5, 23), Vector3(0, 4, -20)], "rua": [Vector3(-1.5, 3, 4), Vector3(0, 3, -40)], "praca": [Vector3(20, 6, 8), Vector3(60, 5, -4)], "alto": [Vector3(20, 46, 60), Vector3(0, 0, -60)],
 	"ponte": [Vector3(0, 9, -112), Vector3(0, 5, -200)], "festival": [Vector3(0, 9, -285), Vector3(0, 7, -352)], "atras": [Vector3(-22, 9, -374), Vector3(30, 4, -300)], "publico": [Vector3(0, 4, -322), Vector3(0, 1, -300)],
 	"roda": [Vector3(34, 14, -262), Vector3(70, 10, -310)], "neon": [Vector3(236, 5, -298), Vector3(300, 4, -300)], "neon_alto": [Vector3(205, 66, -215), Vector3(290, 0, -300)],
-	"vale": [Vector3(-160, 7, 0), Vector3(-300, 6, 0)], "vale_alto": [Vector3(-190, 60, 90), Vector3(-300, 0, 0)], "vale_estacao": [Vector3(-286, 6, 30), Vector3(-300, 4, -30)],
+	"vale": [Vector3(-236, 11, 3), Vector3(-236, 9, 40)], "vale_alto": [Vector3(-215, 40, -40), Vector3(-280, 8, 30)], "vale_trem": [Vector3(-292, 11, 60), Vector3(-270, 8, 40)], "vale_mata": [Vector3(-330, 14, -40), Vector3(-370, 10, 40)],
+	"vale_chega": [Vector3(-150, 18, -14), Vector3(-300, 6, 10)], "vale_corrego": [Vector3(-312, 5.5, 74), Vector3(-304, 6, 20)],
 }
 func _ready() -> void:
 	Config.d = Config.PADRAO.duplicate(true)

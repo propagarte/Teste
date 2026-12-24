@@ -4,13 +4,13 @@ Tudo o que vem de fora pode ser usado, alterado e vendido junto com o jogo.
 
 | O quê | De onde | Licença |
 |---|---|---|
-| Fotografias de materiais: reboco, pedra, madeira, asfalto, tijolo, granito, concreto, metal, tecido, terra e areia | [Poly Haven](https://polyhaven.com) (lista completa em `arte/fotos.py`) | CC0, domínio público |
+| Fotografias de materiais: reboco, pedra, madeira, asfalto, tijolo, granito, concreto, metal, tecido, terra, areia, brita, telha, tábua velha e zinco | [Poly Haven](https://polyhaven.com) (lista completa em `arte/fotos.py`) | CC0, domínio público |
 | Corpo, rosto, cabelo e roupas básicas das pessoas | [MakeHuman](https://static.makehumancommunity.org) | CC0, domínio público (veja a nota) |
 | Letras dos letreiros: Tilt Neon, Neonderthaw, Monoton, Bungee, Bungee Inline, Pacifico, Yellowtail, Audiowide, Righteous e Dela Gothic One | [Google Fonts](https://fonts.google.com), cópias em `arte/fontes/` | SIL Open Font License 1.1 |
 | Letras da interface: Barlow e Barlow Condensed | Google Fonts, em `jogo/fontes/` | SIL Open Font License 1.1 (`jogo/fontes/LICENCA-OFL-Barlow.txt`) |
 | Motor do jogo | [Godot](https://godotengine.org/license) | MIT |
 
-O restante é original deste projeto: casas, prédios, naves, drones, instrumentos, palco, terreno, plantas, carros, monotrilho, ambientes das lojas, letreiros, anúncios, efeitos, sons e música. As marcas dos letreiros e anúncios são inventadas.
+O restante é original deste projeto: casas, prédios, naves, drones, instrumentos, palco, terreno, plantas, carros, monotrilho, locomotiva e vagões, estação, ambientes das lojas, letreiros, anúncios, efeitos, sons e música. As marcas dos letreiros e anúncios são inventadas.
 
 ## Nota sobre o MakeHuman
 

@@ -21,6 +21,7 @@ void fragment() {
 	float r = length(p) + (n - 0.5) * 0.75;
 	float a = (1.0 - smoothstep(0.18, 0.86, r)) * (1.0 - smoothstep(0.72, 1.0, length(p)));
 	float luz = mix(1.15, 0.12, g_noite) * (0.75 + 0.45 * (1.0 - UV.y) + (n - 0.5) * 0.5);
-	ALBEDO = COLOR.rgb * mix(luz, 0.55 + 1.3 * smoothstep(0.35, 0.75, n), brilho);
+	vec3 c = COLOR.rgb * mix(luz, 0.55 + 1.3 * smoothstep(0.35, 0.75, n), brilho);
+	ALBEDO = c / max(1.0, max(c.r, max(c.g, c.b)) / 1.95); // a imagem guarda até 2: passar disso mudaria a cor do fogo
 	ALPHA = a * COLOR.a;
 }

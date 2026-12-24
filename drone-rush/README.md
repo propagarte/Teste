@@ -9,6 +9,8 @@ O plano completo, comparado item a item com o guia da V5, está em [docs/PLANO.m
 |---|---|
 | ![Avenida do Distrito Neon](docs/imagens/neon_avenida.jpg) | ![Pórtico do Distrito Neon](docs/imagens/neon.jpg) |
 | ![Galeria do Distrito Neon](docs/imagens/neon_galeria.jpg) | ![Mercado do Distrito Neon](docs/imagens/neon_mercado.jpg) |
+| ![Maria-fumaça no viaduto do Vale dos Trilhos](docs/imagens/vale_fumaca.jpg) | ![Estação do Vale dos Trilhos](docs/imagens/vale.jpg) |
+| ![Battle Royale na Vila do Sol](docs/imagens/batalha.jpg) | ![Disputa de moedas no Vale](docs/imagens/moedas.jpg) |
 | ![Festival Aurora](docs/imagens/festival.jpg) | ![Banda no palco](docs/imagens/banda.jpg) |
 | ![Corrida pela vila](docs/imagens/corrida.jpg) | ![Praça da Igreja](docs/imagens/igreja.jpg) |
 | ![Nave Cometa no hangar](docs/imagens/hangar1.jpg) | ![Drone de corrida Raio no hangar](docs/imagens/hangar3.jpg) |
@@ -21,14 +23,17 @@ O plano completo, comparado item a item com o guia da V5, está em [docs/PLANO.m
 
 O jogo não usa internet, câmera nem microfone. A única permissão é a de vibração.
 
-Quem já tem a versão 0.6 instala a nova por cima: recordes e ajustes continuam.
+Quem já tem a versão 0.6 ou 0.7 instala a nova por cima: recordes e ajustes continuam.
 
 ## O que tem no jogo
 
-- **Três lugares sem interrupção de carga entre eles:** Vila do Sol, Festival Aurora e Distrito Neon.
+- **Quatro lugares sem interrupção de carga entre eles:** Vila do Sol, Festival Aurora, Distrito Neon e Vale dos Trilhos.
+- **Vale dos Trilhos:** estação de 1881, maria-fumaça que para na plataforma e atravessa o viaduto, oficina das locomotivas, túneis, córrego e mata de araucárias.
+- **Disputa de moedas:** 90 segundos contra sete pilotos virtuais, em qualquer das quatro regiões. Cada moeda volta depois de 7 segundos.
+- **Battle Royale:** oito drones num anel que encolhe, tiros de energia com mira assistida, cargas verdes de recuperação. Vence o último no ar.
 - **Cinco modelos no Hangar:** o Falcão, as naves Cometa e Vórtice e os drones de corrida Raio e Flecha, cada um em seis cores. Todos voam igual: a escolha é pelo visual.
-- **Duas pistas de corrida** de 14 arcos, com recorde e fantasma separados.
-- **60 travessias** para encontrar: portas, arcos, pontes, a galeria, o átrio, a estação e outras.
+- **Três pistas de corrida** de 14 arcos, com recorde e fantasma separados.
+- **74 travessias** para encontrar: portas, arcos, pontes, a galeria, o átrio, as estações, o túnel velho e outras.
 
 ## Como jogar
 
@@ -44,8 +49,9 @@ Quem já tem a versão 0.6 instala a nova por cima: recordes e ajustes continuam
 | Olhar o chão e voltar | 90° / 0° | Cruz para a esquerda | G |
 | Nivelar a lente | Tocar na mira | Cruz para a direita | J |
 | Precisão | Botão Precisão | LT | Shift |
+| Atirar (Battle Royale) | Botão vermelho com a mira; AUTO dispara sozinho com um alvo na mira, enquanto você pilota | RT | Espaço |
 | Mapa | Tocar no minimapa | Select | M |
-| Reposicionar | Pausa › Reposicionar | Y | R |
+| Reposicionar (não vale na batalha) | Pausa › Reposicionar | Y | R |
 | Limpar a tela para filmar | Botão vermelho; toque no centro para voltar | RB | V |
 | Pausar | Botão de pausa ou voltar do Android | Start | Esc ou P |
 
@@ -79,6 +85,10 @@ python arte/neon_letreiros.py
 python arte/neon.py             # demora: calcula a luz de cada prédio
 python arte/neon_mapa.py
 python arte/mundo.py
+python arte/vale_placas.py
+python arte/vale.py             # estação, trem, viaduto, oficina
+python arte/vale_mapa.py        # precisa do mundo.py pronto
+python arte/partidas.py         # moeda e carga de energia
 python arte/sons.py jogo/audio
 python arte/icone.py jogo
 python ferramentas/importa.py   # prepara tudo para o Godot
@@ -87,10 +97,17 @@ python ferramentas/importa.py   # prepara tudo para o Godot
 godot --path jogo --rendering-method mobile res://testes/reflexos.tscn -- pasta 0 1
 python arte/neon_reflexos.py pasta
 
-# testes de voo, colisão, travessias, corrida e treinamento; depois, os do Distrito Neon
+# malha de voo dos pilotos virtuais: refazer sempre que um mapa mudar
+godot --headless --path jogo res://testes/arenas.tscn
+
+# testes de voo, colisão, travessias, corrida e treinamento; depois, os de cada bairro e modo
 godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn
 godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn -- neon
 godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn -- neon_corrida
+godot --headless --path jogo --fixed-fps 60 res://testes/voo.tscn -- vale          # também: vale_corrida, moedas, batalha; "equilibrio" mede muitas batalhas seguidas
+
+# fogo e fumaça em poucos segundos, sem abrir o jogo
+godot --path jogo --rendering-method mobile --fixed-fps 20 res://testes/efeitos.tscn -- saida.png
 
 # imagens de conferência
 godot --path jogo --rendering-method mobile res://testes/captura.tscn -- pasta rua festival
@@ -103,10 +120,11 @@ O APK usa a chave de teste `ferramentas/teste.keystore` (senha pública "android
 
 ## O que foi testado e o que não foi
 
-- 63 verificações automáticas passam no motor do jogo: voo, freio, colisões, limites, travessias, as duas corridas, treinamento, toque com vários dedos, o voo da Vila ao Festival e do Festival ao Distrito Neon, o monotrilho e o trânsito sem batidas.
+- 123 verificações automáticas passam no motor do jogo: voo, freio, colisões, limites, as três corridas, treinamento, toque com vários dedos, as travessias do Distrito Neon e do Vale, o monotrilho, o trânsito, a maria-fumaça no trilho e as regras das moedas e da batalha.
+- O equilíbrio do Battle Royale foi medido em 48 partidas simuladas: um piloto automático mediano venceu 16 de 24, e um jogador parado não venceu nenhuma de 24.
 - O conteúdo do APK foi aberto fora do projeto, em Linux, e carrega até o fim sem arquivos faltando.
 - As imagens foram geradas pelo mesmo renderizador usado no Android, rodando em computador e sem placa de vídeo.
-- A versão 0.6 rodou no S24 Ultra. **A 0.7 ainda não rodou em um celular.** Falta medir nele a fluidez atrás do palco, na avenida e no mercado do Distrito Neon, além de aquecimento e controle Bluetooth.
+- A versão 0.7 rodou no S24 Ultra, perto de 30 quadros por segundo. **A 0.8 ainda não rodou em um celular.** Ela desenha menos triângulos em todas as regiões, mas o ganho real só aparece no aparelho: Ajustes › Gráficos › Relatório de fluidez mostra os números de cada lugar.
 
 ## Licenças
 

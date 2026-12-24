@@ -211,7 +211,7 @@ func _monta_trem() -> void:
 	_bielas = Node3D.new()
 	_malhas(_bielas, mundo.peca("vale_bielas"), Color.WHITE)
 	loco.add_child(_bielas)
-	_fumaca = _particulas(64, 4.0, Vector2(1.0, 5.2), Color(0.34, 0.33, 0.33), 0.72)
+	_fumaca = _particulas(64, 4.0, Vector2(2.0, 6.0), Color(0.34, 0.33, 0.33), 0.72)
 	_fumaca.position = Mundo.v3(pt.chamine)
 	loco.add_child(_fumaca)
 	for q in pt.vapor:

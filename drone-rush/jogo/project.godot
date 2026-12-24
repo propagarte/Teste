@@ -4,7 +4,7 @@ config_version=5
 
 config/name="Drone Rush"
 config/description="Jogo de drones nativo para Android"
-config/version="0.7.1"
+config/version="0.8.0"
 run/main_scene="res://cenas/principal.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icone.png"

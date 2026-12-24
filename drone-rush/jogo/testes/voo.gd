@@ -449,6 +449,18 @@ func moedas() -> void:
 	ok(d.limites == Drone.LIMITES and not pa.visible, "sair da partida devolve o mapa inteiro")
 
 
+## Muitas batalhas seguidas, só para medir o equilíbrio: godot --headless ... -- equilibrio
+func equilibrio() -> void:
+	for f in [0.0, 0.6]:
+		var pos := []
+		var tempo := []
+		for i in 6:
+			var r := await joga("batalha", i % 4, f)
+			pos.append(r.pos)
+			tempo.append(roundi(r.tempo))
+		print("EQUILIBRIO força %.1f lugares %s tempos %s" % [f, pos, tempo])
+
+
 func batalha() -> void:
 	print("— Battle Royale")
 	var pa: Partida = j.partida
@@ -535,7 +547,7 @@ func _ready() -> void:
 		print("FALHAS: %d" % falhas)
 		get_tree().quit(mini(falhas, 100))
 		return
-	for q in [["vale", vale], ["moedas", moedas], ["batalha", batalha], ["vale_corrida", corre.bind(2)]]:
+	for q in [["vale", vale], ["moedas", moedas], ["batalha", batalha], ["equilibrio", equilibrio], ["vale_corrida", corre.bind(2)]]:
 		if so.has(q[0]):
 			await q[1].call()
 			Comandos.roteiro = null

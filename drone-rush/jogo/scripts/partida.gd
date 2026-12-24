@@ -20,8 +20,8 @@ const CADENCIA := 0.45
 const V_TIRO := 74.0
 const ALCANCE := 60.0
 const MIRA_LONGE := 40.0            ## a mira assistida só trava até aqui
-const ANEL_ESPERA := 16.0
-const ANEL_FECHA := 125.0          ## segundos até o anel ficar pequeno
+const ANEL_ESPERA := 12.0
+const ANEL_FECHA := 100.0          ## segundos até o anel ficar pequeno
 const ANEL_MIN := 13.0
 const MAX_TIROS := 72
 
@@ -41,6 +41,7 @@ var drone: Drone
 var camera: CameraVoo
 var spawn := {}
 var automatico := true                ## dispara sozinho com um alvo na mira
+var _parado := 0.0                    ## segundos sem nenhum comando: o tiro automático ajuda quem pilota, não joga sozinho
 var _meio_passo := false
 var _rivais: Array[Rival] = []
 var _astar := {}
@@ -182,6 +183,7 @@ func prepara(qual: String, i: int, semente := 0) -> Dictionary:
 	tempo = 0.0
 	mira = -1
 	_recarga = 0.0
+	_parado = 0.0
 	_tiros.clear()
 	pilotos.clear()
 	var c := Mundo.v3(arena.centro)
@@ -298,7 +300,9 @@ func passo(dt: float) -> void:
 	if _t_mira <= 0.0:
 		_t_mira = 0.05
 		mira = _procura_alvo()
-	if _recarga <= 0.0 and Comandos.ativo and (Comandos.atira or (automatico and mira >= 0)):
+	var mexe := absf(Comandos.lado) + absf(Comandos.frente) + absf(Comandos.sobe) + absf(Comandos.giro) + absf(Comandos.inclina)
+	_parado = 0.0 if mexe > 0.02 or Comandos.atira else _parado + dt
+	if _recarga <= 0.0 and Comandos.ativo and (Comandos.atira or (automatico and mira >= 0 and _parado < 2.0)):
 		_recarga = CADENCIA
 		_atira_jogador()
 	_meio_passo = not _meio_passo
@@ -483,7 +487,7 @@ func _atira_jogador() -> void:
 	var dir := -b.z
 	if mira >= 0:
 		# a assistência aponta, mas não garante: quanto mais longe, mais tiros se perdem
-		var solto := 0.034 * de.distance_to(pilotos[mira].p)
+		var solto := 0.042 * de.distance_to(pilotos[mira].p)
 		dir = (_antecipa(de, pilotos[mira].p, pilotos[mira].vel) + Vector3(_r.randfn(0.0, solto), _r.randfn(0.0, solto * 0.7), _r.randfn(0.0, solto)) - de).normalized()
 	_dispara(0, de, dir)
 	Sons.toca("tiro", randf_range(0.96, 1.05), 0.55)
