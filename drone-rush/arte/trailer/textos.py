@@ -21,7 +21,7 @@ TEXTOS = dict(
     abertura=[T(9, 41, "LIGUE OS MOTORES", y=(.83, .72), v="LIGUE OS|MOTORES", corpo=(170, 230))],
     vila=[T(14, 100, "VILA DO SOL", "Entre casarões e bandeirinhas", y=(.18, .30))],
     ponte=[T(10, 70, "85 TRAVESSIAS", "Por baixo, por dentro e pelo meio", y=(.19, .26), v="85|TRAVESSIAS")],
-    porto=[T(16, 112, "PORTO AZUL", "Do mar aberto ao convés do navio", y=(.27, .27))],
+    porto=[T(16, 112, "PORTO AZUL", "Do mar aberto ao convés do navio", y=(.185, .27))],
     vale=[T(14, 112, "VALE DOS TRILHOS", "Lado a lado com a maria-fumaça", y=(.165, .22), v="VALE DOS|TRILHOS")],
     festival=[T(14, 112, "FESTIVAL AURORA", "Rasante por cima do público", y=(.20, .24), v="FESTIVAL|AURORA")],
     neon=[T(14, 122, "DISTRITO NEON", "Rente ao asfalto molhado", y=(.205, .25), v="DISTRITO|NEON")],
