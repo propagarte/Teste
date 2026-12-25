@@ -373,7 +373,7 @@ def anima_porto2(t, T):
     T["drone"].pos(C.atitude(P(*d(t)), -90, -20, 18 * math.sin(t * 2.6)), t)
 
 
-T["porto2"] = dict(dur=60, passo=4, monta=monta_porto2, cam=cam_porto2, anima=anima_porto2)
+T["porto2"] = dict(dur=60, lista=sorted(set(range(0, 61, 4)) | {22, 26, 29, 30, 31}), monta=monta_porto2, cam=cam_porto2, anima=anima_porto2)
 
 
 # ------------------------------------------------------------------ CORRIDA: arcos de luz por dentro do navio, ao entardecer
