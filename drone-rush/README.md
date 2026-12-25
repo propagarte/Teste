@@ -126,6 +126,19 @@ TELA=env GODOT=/caminho/do/godot ferramentas/gera_apk.sh
 
 O APK usa a chave de teste `ferramentas/teste.keystore` (senha pública "android"). Ela serve só para instalar no seu aparelho. Para a Google Play será preciso criar uma chave própria e guardá-la fora do repositório.
 
+## Trailer
+
+O trailer de 1 minuto (horizontal 1920×1080 e vertical 1080×1920, 24 quadros por segundo, sem áudio) é feito com os cenários do jogo em qualidade de cinema, fora do aplicativo. O código está em `arte/trailer/`; os vídeos não entram no repositório por causa do tamanho.
+
+```bash
+export TRAILER_DADOS=/pasta/com/espaco          # quadros e vídeos intermediários (vários GB)
+python arte/trailer/tomada.py vila              # quadros-chave de uma cena (retoma de onde parou)
+python arte/trailer/monta.py vila               # movimento, hélices, desfoque e cor, nos dois formatos
+python arte/trailer/textos.py h saida/DroneRush-trailer-horizontal.mp4   # títulos e vídeo final; "v" para o vertical
+```
+
+A ordem e a duração das cenas ficam em `arte/trailer/roteiro.json`, e os títulos, em `arte/trailer/textos.py`. Os cortes caem no compasso de uma música de 120 batidas por minuto. Sem placa de vídeo, o render completo leva muitas horas.
+
 ## O que foi testado e o que não foi
 
 - 153 verificações automáticas passam no motor do jogo: voo, freio, colisões, limites, as quatro corridas, treinamento, toque com vários dedos, as travessias do Distrito Neon, do Vale e do Porto, o monotrilho, o trânsito, a maria-fumaça no trilho, os guindastes, carretas e rebocador do Porto e as regras das moedas e da batalha.
