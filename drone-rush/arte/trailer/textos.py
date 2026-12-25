@@ -28,7 +28,7 @@ TEXTOS = dict(
     corrida=[T(52, 103, "CORRIDA", "4 pistas, 14 arcos em cada uma", y=(.21, .26))],
     moedas=[T(10, 76, "MOEDAS", "Vence quem juntar mais", y=(.30, .26))],
     batalha=[T(8, 76, "BATTLE ROYALE", "Oito drones num anel que encolhe", y=(.20, .20), v="BATTLE|ROYALE", corpo=(200, 300))],
-    estudio=[T(24 * i + (0 if i else 2), 24 * i + (21 if i < 4 else 34), n, y=(.80, .74), corpo=(210, 260), passo=.5) for i, n in enumerate(("FALCÃO", "RAIO", "COMETA", "VÓRTICE", "FLECHA"))] + [T(2, 126, "", "5 modelos, 6 cores", y=(.93, .845), sub=(56, 62))],
+    estudio=[T(24 * i + (0 if i else 2), 24 * i + (21 if i < 4 else 34), n, y=(.765, .74), corpo=(210, 260), passo=.5) for i, n in enumerate(("FALCÃO", "RAIO", "COMETA", "VÓRTICE", "FLECHA"))] + [T(2, 126, "", "5 modelos, 6 cores", y=(.925, .845), sub=(56, 62))],
     final=[T(66, 204, "DRONE RUSH", "Seu próximo voo é no Android", y=(.34, .30), larg=(.86, .90), v="DRONE|RUSH", corpo=(360, 430), sub=(74, 70))],
 )
 _f = {}
