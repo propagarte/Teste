@@ -24,7 +24,7 @@ TEXTOS = dict(
     porto=[T(16, 112, "PORTO AZUL", "Do mar aberto ao convés do navio", y=(.27, .27))],
     vale=[T(14, 112, "VALE DOS TRILHOS", "Lado a lado com a maria-fumaça", y=(.165, .22), v="VALE DOS|TRILHOS")],
     festival=[T(14, 112, "FESTIVAL AURORA", "Rasante por cima do público", y=(.20, .24), v="FESTIVAL|AURORA")],
-    neon=[T(14, 122, "DISTRITO NEON", "Rente ao asfalto molhado", y=(.25, .25), v="DISTRITO|NEON")],
+    neon=[T(14, 122, "DISTRITO NEON", "Rente ao asfalto molhado", y=(.205, .25), v="DISTRITO|NEON")],
     corrida=[T(52, 103, "CORRIDA", "4 pistas, 14 arcos em cada uma", y=(.21, .26))],
     moedas=[T(10, 76, "MOEDAS", "Vence quem juntar mais", y=(.215, .255))],
     batalha=[T(8, 76, "BATTLE ROYALE", "Oito drones num anel que encolhe", y=(.20, .20), v="BATTLE|ROYALE", corpo=(200, 300))],
