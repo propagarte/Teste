@@ -306,7 +306,10 @@ func _permite() -> bool:
 	if p == "":
 		return true
 	_negou = false
-	OS.request_permission(p)
+	if p == WifiDireto.LOCAL:
+		OS.request_permissions() # no Android 12 a localização exata só pode ser pedida junto com a aproximada
+	else:
+		OS.request_permission(p)
 	var t := 0.0
 	while t < 60.0:
 		await get_tree().create_timer(0.3).timeout
@@ -315,7 +318,7 @@ func _permite() -> bool:
 			return true
 		if _negou:
 			break
-	recado = "A ligação direta precisa da permissão de aparelhos por perto. Ela fica em Configurações, Aplicativos, Drone Rush, Permissões."
+	recado = "A ligação direta precisa da permissão de %s. Ela fica em Configurações, Aplicativos, Drone Rush, Permissões." % ("aparelhos por perto" if p == WifiDireto.PERTO else "localização")
 	return false
 
 

@@ -12,6 +12,10 @@ Tudo o que vem de fora pode ser usado, alterado e vendido junto com o jogo.
 
 O restante é original deste projeto: casas, prédios, naves, drones, instrumentos, palco, terreno, plantas, carros, monotrilho, locomotiva e vagões, estação, navio, barcos, guindastes, contêineres, farol, ambientes das lojas, letreiros, anúncios, efeitos, sons e música. As marcas dos letreiros e anúncios são inventadas.
 
+## Músicas acrescentadas depois
+
+As músicas que cada pessoa escolhe pelo celular ficam só no aparelho dela e não fazem parte do jogo. Já uma música colocada dentro do APK passa a ser distribuída com ele: para publicar ou vender o jogo, é preciso ter autorização do autor ou usar uma música de uso livre, anotada aqui.
+
 ## Nota sobre o MakeHuman
 
 Os arquivos usados vieram de um pacote de 2016, cujos cabeçalhos ainda citam a licença AGPL. Os próprios autores liberaram esse mesmo material básico como CC0 em setembro de 2020:

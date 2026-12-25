@@ -689,7 +689,7 @@ func musicas() -> void:
 
 func _ready() -> void:
 	Config.d = Config.PADRAO.duplicate(true)
-	Config.d.velocidade = 1.0 # as medidas abaixo são da velocidade de fábrica; o ajuste e o turbo têm teste próprio
+	Config.d.velocidade = float(OS.get_environment("VELOCIDADE")) if OS.has_environment("VELOCIDADE") else 1.0 # as medidas abaixo são da velocidade de fábrica; o ajuste e o turbo têm teste próprio
 	j = (load("res://cenas/principal.tscn") as PackedScene).instantiate()
 	add_child(j)
 	while not j.pronto:

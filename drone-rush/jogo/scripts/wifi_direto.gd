@@ -95,6 +95,16 @@ func _receita(codigo: String):
 	return c.build()
 
 
+## O connect() do Android tem o mesmo nome do connect() de sinais do Godot, que passa na frente e engoliria a chamada.
+## Por isso ele é achado na lista de métodos da classe e chamado por ela.
+func _conecta(r) -> void:
+	for m in _g.getClass().getMethods():
+		if m.getName() == "connect":
+			m.invoke(_g, [_canal, r, _ouvinte])
+			return
+	_resposta = 0
+
+
 ## Abre o ponto de encontro. Acompanhar por passo().
 func cria(codigo: String) -> void:
 	await _comeca(codigo, true)
@@ -125,7 +135,7 @@ func _comeca(codigo: String, dono: bool) -> void:
 		if dono:
 			_g.createGroup(_canal, r, _ouvinte)
 		else:
-			_g.connect(_canal, r, _ouvinte)
+			_conecta(r)
 		if JavaClassWrapper.get_exception() != null:
 			_resposta = 9
 		var t := 0.0

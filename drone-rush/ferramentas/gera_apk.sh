@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gera o APK arm64 assinado com a chave de teste, sem Android Studio.
-# Precisa de: Godot 4.8 (GODOT=caminho), modelos de exportação 4.8 instalados, Java 17+, apksigner e adb (pacotes do Ubuntu).
+# Precisa de: Godot 4.8 (GODOT=caminho), modelos de exportação 4.8 instalados, Java 17+, apksigner, zipalign e adb (pacotes do Ubuntu).
 set -euo pipefail
 aqui="$(cd "$(dirname "$0")/.." && pwd)"
 godot="${GODOT:-godot}"
@@ -35,5 +35,11 @@ if [ -n "${TELA:-}" ]; then
 else
 	"$godot" --headless --path "$aqui/jogo" --export-release Android "$apk"
 fi
+# o Godot não declara para que serve cada permissão: ajusta o manifesto, alinha e assina de novo
+python3 "$aqui/ferramentas/manifesto.py" "$apk" "$apk.solto"
+zipalign -p -f 4 "$apk.solto" "$apk"
+apksigner sign --ks "$chave" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey "$apk"
+rm -f "$apk.solto"
+zipalign -c -p 4 "$apk"
 apksigner verify --verbose "$apk" 2>/dev/null | head -5
 ls -la "$apk"

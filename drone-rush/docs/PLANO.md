@@ -45,6 +45,20 @@ A V5 imitava um diorama em pixels. Esta versão usa materiais realistas: reboco,
 | Som | Mar, gaivotas e buzina do navio |
 | Menus | Regiões em duas colunas, porque a lista já não cabia na tela |
 
+## O que entrou na versão 0.10
+
+| Pedido | O que foi feito |
+|---|---|
+| Jogar com amigos por conexão local | Salas no mesmo Wi-Fi ou direto de um celular para o outro (Wi-Fi Direct), até oito pessoas, em voo livre, Battle Royale, moedas e corrida |
+| Mais velocidade | Turbo de 1,85 vez a velocidade, com botão próprio, e velocidade do voo ajustável de 60% a 180% (o padrão subiu para 120%) |
+| Brilho ao pegar moedas | Estouro dourado no lugar da moeda, e faíscas que voam até o contador |
+| Sons fracos | Todos refeitos e nivelados, com volumes separados para drone, banda, música de fundo, efeitos e ambiente |
+| Ruído do drone alto | Padrão em 40%, controle próprio, e recua sozinho perto do palco e dentro das construções |
+| Músicas próprias | Uma por lugar, e a banda toca uma lista. O jogador troca pelas dele em Ajustes › Som e luz › Minhas músicas |
+| Público do show | Braços que sobem e descem, conversas, palmas e luz de celular, trocando de tempos em tempos |
+| Carros de ré | Todos andam de frente no Distrito Neon |
+| Vão no monotrilho | Vagões encostados, também nas curvas |
+
 ## Comparação com o guia da V5
 
 | Item da V5 | Situação na versão nativa |
@@ -76,6 +90,9 @@ A V5 imitava um diorama em pixels. Esta versão usa materiais realistas: reboco,
 | Corrida de moedas com sete rivais | Pronta: 90 segundos, moedas voltam em 7, desempate por quem chegou antes |
 | Battle Royale com oito drones | Pronto: 100 de energia, 25 por acerto e por carga, anel que encolhe, tiro automático opcional |
 | REC de até 30 segundos no Festival | Fase 2 |
+| Jogar com amigos (novo, fora da V5) | Pronto em rede local: mesmo Wi-Fi ou direto de um celular para o outro, até oito pessoas |
+| Turbo e velocidade ajustável (novo) | Pronto |
+| Música por lugar e músicas do próprio celular (novo) | Pronto |
 | Apagar os dados do jogador | Pronto |
 | Pagamento real e lojas | Fase 5 |
 

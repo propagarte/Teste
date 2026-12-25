@@ -195,9 +195,12 @@ func aplica_visual() -> void:
 		t.width_curve = cur
 		var sh := Shader.new()
 		# some junto da câmera (senão vira uma faixa chapada na frente da tela) e apaga nas beiradas da fita
-		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\nvoid fragment(){ float b = 1.0 - abs(UV.y * 2.0 - 1.0); ALBEDO = COLOR.rgb * (1.0 + b); ALPHA = COLOR.a * smoothstep(0.0, 0.7, b) * smoothstep(0.5, 2.6, -VERTEX.z); }"
+		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\n" \
+			+ "void vertex(){ if (dot(CUSTOM0.xyz, CUSTOM0.xyz) > 0.0) { vec3 p = VERTEX - (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; VERTEX += CUSTOM0.w * normalize(cross(p, CUSTOM0.xyz)); } }\n" \
+			+ "void fragment(){ float b = 1.0 - abs(UV.y * 2.0 - 1.0); ALBEDO = COLOR.rgb * (0.6 + 1.6 * b * b); ALPHA = COLOR.a * smoothstep(0.0, 0.8, b) * smoothstep(1.2, 3.4, -VERTEX.z); }"
 		var m := ShaderMaterial.new()
 		m.shader = sh
+		t.material_mode = LineBase3D.MATERIAL_MODE_CUSTOM
 		t.material = m
 		t.color = Color(0.15, 0.65, 1.0) if eco else Color(1.0, 0.42, 0.10)
 		var g := Gradient.new()

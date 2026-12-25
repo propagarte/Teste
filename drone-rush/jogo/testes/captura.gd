@@ -110,14 +110,21 @@ const CENAS := {
 	"publico_frente": {livre = Vector3(0, 4.6, -334), alvo = Vector3(1.5, 1.2, -300), p = Vector3(-20, 14, -330), r = 0.0, fpv = false, luz = 2},
 	"publico_perto": {livre = Vector3(3.0, 2.3, -321.5), alvo = Vector3(0.5, 1.45, -312), p = Vector3(-20, 14, -330), r = 0.0, fpv = false, luz = 2},
 	"publico_meio": {livre = Vector3(-6.0, 3.2, -299), alvo = Vector3(-3.0, 1.2, -290), p = Vector3(-20, 14, -330), r = 0.0, fpv = false, luz = 2},
-	"turbo": {p = Vector3(0, 9, 4), r = 0.0, fpv = false, vel = Vector3(0, 0, -30), inc = 2.0, turbo = true},
-	"turbo_fpv": {p = Vector3(0, 5, -190), r = 0.0, fpv = true, vel = Vector3(0, 0, -30), inc = 2.0, turbo = true},
+	"turbo": {p = Vector3(0, 9, 4), r = 0.0, fpv = false, vel = Vector3(0, 0, -30), inc = 2.0, turbo = true, n = 16},
+	"turbo_fpv": {p = Vector3(0, 5, -190), r = 0.0, fpv = true, vel = Vector3(0, 0, -30), inc = 2.0, turbo = true, n = 16},
 	"moeda_brilho": {disputa = "moedas", regiao = 0, seg = 6.0, brilho = 2},
 	"moeda_brilho_fpv": {disputa = "moedas", regiao = 0, seg = 6.0, brilho = 2, fpv = true},
 	"ajustes_som": {menu = "ajustes", aba = 2},
 	"ajustes_controles": {menu = "ajustes", aba = 0},
 	"musicas": {menu = "musicas"},
 	"fim_partida": {menu = "fim", resultado = true},
+	"junto": {menu = "junto", sala = "procura"},
+	"sala_dono": {menu = "sala", sala = "dono"},
+	"sala_direta": {menu = "sala", sala = "direta"},
+	"sala_visita": {menu = "sala", sala = "visita"},
+	"junto_livre": {p = Vector3(0, 5, 23), r = 0.0, fpv = false, sala = "dono", amigos = [Vector3(-1.6, 5.6, 16), Vector3(2.4, 4.6, 12), Vector3(30, 9, -40)]},
+	"junto_pausa": {p = Vector3(0, 5, 23), r = 0.0, fpv = false, sala = "dono", amigos = [Vector3(-1.6, 5.6, 16), Vector3(2.4, 4.6, 12), Vector3(30, 9, -40)], painel = "pausa"},
+	"junto_corrida": {menu = "fim", sala = "dono", corrida = true},
 	"pistas": {menu = "pistas"},
 	"mapa": {p = Vector3(0, 5, 23), r = 0.0, fpv = true, painel = "mapa"},
 	"pausa": {p = Vector3(0, 5, 23), r = 0.0, fpv = false, painel = "pausa"},
@@ -160,12 +167,16 @@ func _ready() -> void:
 		Config.d.luz = c.get("luz", 0)
 		if c.get("modelo", 0) != Config.d.modelo:
 			Config.muda("modelo", c.get("modelo", 0))
+		if c.has("sala"):
+			_faz_sala(c)
 		if c.has("menu"):
 			j.menu()
+			if c.has("corrida"):
+				j.tela.resultado({tempo = 61.4, centros = 6, recorde = false, antes = 58.2, eco = false, total = 14, junto = true})
 			if c.has("resultado"):
 				j.tela.resultado({tipo = "batalha", arena = "Vila do Sol", pos = 2, venceu = false, pontos = 0, abates = 3, tempo = 96.0, antes = 1, vitorias = 1,
 					tabela = [["Gavião", 2], ["Você", 3], ["Trovão", 1], ["Faísca", 1], ["Corisco", 0], ["Zumbido", 0], ["Libélula", 0], ["Beija-Flor", 0]].map(func(q): return {nome = q[0], abates = q[1], pontos = 0, eu = q[0] == "Você"})})
-			elif c.menu != "menu":
+			elif c.menu != "menu" and not c.has("corrida"):
 				j.tela.abre(c.menu)
 				if c.has("aba"):
 					var bs: Array = j.tela._telas.ajustes.find_children("*", "Button", true, false).filter(func(b): return b.text in ["Controles", "Gráficos", "Som e luz"])
@@ -197,6 +208,13 @@ func _ready() -> void:
 			j.camera._alvo_inc = c.get("inc", 0.0)
 			j.mundo.atualiza(c.p, 0.0, true)
 			j.clima.atualiza(c.p, true)
+			if c.has("amigos"):
+				Rede.em_jogo = true
+				var k := 0
+				for q in Rede.outros():
+					q.no.coloca(c.amigos[k], 0.3 * k)
+					q.no.visible = true
+					k += 1
 			if c.has("vel"):
 				j.drone.vel = c.vel
 			if c.has("turbo"):
@@ -213,7 +231,7 @@ func _ready() -> void:
 				j.camera.fov = 45.0
 				j.camera.atr.dof_blur_far_enabled = false
 			get_viewport().disable_3d = true
-			for i in (3 if c.has("vel") else 10):
+			for i in c.get("n", 3 if c.has("vel") else 10):
 				await get_tree().process_frame
 			if c.has("segue"): # fotografa o trem de perto, onde ele estiver
 				var q: Node3D = j.mundo.get(c.segue)._trem[1].no
@@ -330,3 +348,31 @@ func _disputa(j: Node3D, c: Dictionary) -> void:
 			await get_tree().process_frame
 	for i in (2 if c.has("acao") else 1):
 		await get_tree().process_frame
+
+
+## Sala de mentira, só para fotografar as telas.
+func _faz_sala(c: Dictionary) -> void:
+	Rede.sai()
+	Rede.estado = "" if c.sala == "procura" else "sala"
+	Rede.dono = c.sala in ["dono", "direta"]
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	Rede.direta = false
+	Rede.codigo = "4821"
+	Config.d.nome = "Ana"
+	if c.sala == "procura":
+		Rede.salas = {}
+		(func():
+			for i in 2:
+				Rede.salas["192.168.0.1%d" % i] = {nome = ["Beto", "Carla"][i], codigo = ["4821", "7350"][i], n = 2 - i, porta = 47812, modo = i, versao = "", visto = Time.get_ticks_msec() + 99999}
+			Rede.mudou.emit()).call_deferred()
+		return
+	Rede.direta = c.sala == "direta"
+	Rede.escolha = {modo = 0 if c.has("amigos") else 1, lugar = 0, bots = true}
+	var l := [["Ana", 0, 0], ["Beto", 3, 4], ["Carla", 1, 1], ["Dudu", 4, 2]]
+	for i in l.size():
+		var id := (1 if Rede.dono else 2) if i == 0 else (i + 9 if Rede.dono or i > 1 else 1)
+		Rede.jogadores[id] = Rede._cadeira({nome = l[i][0], modelo = l[i][1], cor = l[i][2]}, i)
+		if i > 0:
+			Rede._monta_no(id)
+		Rede.progresso[i] = [[14, 61.4, true], [14, 58.9, true], [11, 50.0, false], [9, 48.0, false]][i]
+	Rede.em_jogo = c.has("amigos") or c.has("corrida")

@@ -52,6 +52,8 @@ var _larga := 0
 var _largou := true     ## falso durante a contagem de três
 var em_pausa := false   ## menu aberto por cima do voo; em rede o jogo continua por trás
 var _qual := {}
+var _t_alerta := 0.0
+var _anel_avisou := false
 
 
 func _ready() -> void:
@@ -261,6 +263,19 @@ func _gente(t: String) -> void:
 		hud.diz(t, "", 1.8)
 
 
+## Sirene curta quando o anel começa a fechar e enquanto o drone está do lado de fora.
+func _alerta_anel(dt: float) -> void:
+	_t_alerta -= dt
+	if not _anel_avisou and partida.anel_falta() <= 0.0:
+		_anel_avisou = true
+		_t_alerta = 0.0
+	elif not partida.fora_do_anel():
+		return
+	if _t_alerta <= 0.0:
+		_t_alerta = 1.3
+		Sons.toca("alerta", 1.0, 0.7)
+
+
 ## Cada pessoa decola um pouco ao lado da outra.
 func _lado_a_lado(l: Dictionary) -> Dictionary:
 	var v := Rede.minha_vaga()
@@ -337,6 +352,7 @@ func comeca(m: String, lugar := 0, junto := {}) -> void:
 func _contagem(vez: int, dica: String) -> bool:
 	Comandos.ativo = false
 	_largou = false
+	_anel_avisou = false
 	if dica != "":
 		hud.diz(dica, "", 2.4)
 	for t in ["3", "2", "1"]:
@@ -734,6 +750,8 @@ func _physics_process(dt: float) -> void:
 	corrida.passo(p, drone.rumo, dt)
 	partida.automatico = Config.d.tiro_auto == 2 or (Config.d.tiro_auto == 1 and hud.mostra_toque)
 	partida.passo(dt)
+	if modo == "batalha" and partida.correndo and drone.ativo:
+		_alerta_anel(dt)
 	mundo.neon.fisica(p, dt)
 	mundo.vale.fisica(dt)
 	mundo.porto.fisica(dt)
