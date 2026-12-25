@@ -606,8 +606,90 @@ func batalha() -> void:
 	j.menu()
 
 
+func turbo() -> void:
+	print("— velocidade e turbo")
+	var d: Drone = j.drone
+	var anda := func(cmd: Dictionary, n: int) -> void:
+		Comandos.roteiro = cmd
+		await passos(n)
+	for v in [0.6, 1.2, 1.8]:
+		Config.muda("velocidade", v)
+		j.comeca("livre")
+		d.coloca(Vector3(0, 70, 120), 0.0)
+		await anda.call({frente = 1.0}, 600)
+		ok(absf(d.vel.length() - 16.0 * v) < 0.7, "ajuste de %d%% chega a %.0f km/h (%.0f)" % [roundi(v * 100), 57.6 * v, d.velocidade_kmh()])
+	Config.muda("velocidade", 1.2)
+	j.comeca("livre")
+	d.coloca(Vector3(0, 70, 140), 0.0)
+	await anda.call({frente = 1.0, turbo = true}, 420)
+	var pico := d.vel.length()
+	ok(pico > 32.0, "turbo leva a %.0f km/h" % d.velocidade_kmh())
+	ok(d.turbo_carga > 0.99, "no voo livre o turbo não gasta")
+	await anda.call({frente = 1.0}, 360)
+	ok(d.vel.length() < 20.5 and d.impulso < 0.05, "sem o turbo volta a %.0f km/h" % d.velocidade_kmh())
+	# contra o limite do mapa em velocidade máxima
+	Config.muda("velocidade", 1.8)
+	d.coloca(Vector3(60, 60, 0), -PI / 2)
+	await anda.call({frente = 1.0, turbo = true}, 600)
+	ok(d.global_position.x < 153.0, "o limite do mapa segura o drone no turbo (x = %.1f)" % d.global_position.x)
+	# contra uma parede: nunca atravessa
+	d.coloca(Vector3(-3.3, 1.0, -10), 0.0)
+	await anda.call({frente = 1.0, turbo = true}, 360)
+	ok(d.global_position.z > -37.7, "não atravessa a parede da casa no turbo (z = %.2f)" % d.global_position.z)
+	# nas disputas o turbo gasta e recarrega
+	Config.muda("velocidade", 1.2)
+	j.comeca("corrida", 0)
+	while not j.corrida.correndo:
+		await get_tree().physics_frame
+	d.coloca(Vector3(0, 60, 60), 0.0)
+	await anda.call({frente = 1.0, turbo = true}, 60 * 8)
+	ok(d.turbo_carga < 0.05 or not d.turbo, "na corrida a carga acaba (%.2f, ligado %s)" % [d.turbo_carga, d.turbo])
+	await anda.call({}, 120 * 6)
+	ok(d.turbo_carga > 0.95, "e volta em seis segundos (%.2f)" % d.turbo_carga)
+
+
+## Músicas do jogo e músicas que a pessoa coloca: leitura da lista, medida do ritmo e troca no palco.
+func musicas() -> void:
+	print("— músicas")
+	for k: String in Musicas.NOMES:
+		var l := Musicas.lista(k)
+		ok(not l.is_empty(), "%s tem música (%s)" % [Musicas.NOMES[k], ", ".join(l.map(func(m): return m.nome))])
+	j.comeca("livre", 3)
+	await passos(60)
+	var f: Festival = j.mundo.festival
+	var tocou := {}
+	f.comecou.connect(func(n): tocou[n] = true)
+	for i in 3:
+		f.toca_proxima()
+		var n := 0
+		while tocou.size() <= i and n < 900:
+			await get_tree().physics_frame
+			n += 1
+	ok(tocou.size() == 3, "o palco troca de música (%s)" % ", ".join(tocou.keys()))
+	# música da pessoa: o arquivo vem de fora, o jogo copia, descobre nome e ritmo, e ela toma o lugar das do jogo
+	var fora := OS.get_environment("MUSICA_TESTE")
+	if fora == "":
+		fora = ProjectSettings.globalize_path("res://musicas/festival/ceu_aberto.ogg")
+	var t0 := Time.get_ticks_msec()
+	var r := Musicas.importa("festival", fora)
+	var m := Musicas.lista("festival")
+	ok(r == "" and m.size() == 1 and m[0].arq.begins_with("user://"), "importa %s em %.1f s: %s, %.1f bpm %s" % [fora.get_file(), (Time.get_ticks_msec() - t0) / 1000.0, m[0].nome, m[0].bpm, r])
+	ok(absf(m[0].bpm - 138.0) < 1.0, "acerta o ritmo (138 de verdade)")
+	ok(Musicas.importa("festival", ProjectSettings.globalize_path("res://icone.png")) != "" and Musicas.lista("festival").size() == 1, "recusa arquivo que não é música")
+	tocou.clear()
+	f.toca_proxima()
+	var n2 := 0
+	while tocou.is_empty() and n2 < 900:
+		await get_tree().physics_frame
+		n2 += 1
+	ok(tocou.has(m[0].nome) and absf(f.bpm - m[0].bpm) < 0.1, "a banda toca a música colocada (%s, luzes a %.0f bpm)" % [", ".join(tocou.keys()), f.bpm])
+	Sons.musicas.remove_minhas("festival")
+	ok(Musicas.lista("festival").size() == 3, "volta para as músicas do jogo")
+
+
 func _ready() -> void:
 	Config.d = Config.PADRAO.duplicate(true)
+	Config.d.velocidade = 1.0 # as medidas abaixo são da velocidade de fábrica; o ajuste e o turbo têm teste próprio
 	j = (load("res://cenas/principal.tscn") as PackedScene).instantiate()
 	add_child(j)
 	while not j.pronto:
@@ -627,7 +709,7 @@ func _ready() -> void:
 		print("FALHAS: %d" % falhas)
 		get_tree().quit(mini(falhas, 100))
 		return
-	for q in [["vale", vale], ["moedas", moedas], ["batalha", batalha], ["equilibrio", equilibrio], ["vale_corrida", corre.bind(2)], ["porto", porto], ["porto_corrida", corre.bind(3)]]:
+	for q in [["vale", vale], ["moedas", moedas], ["batalha", batalha], ["equilibrio", equilibrio], ["vale_corrida", corre.bind(2)], ["porto", porto], ["porto_corrida", corre.bind(3)], ["turbo", turbo], ["musicas", musicas]]:
 		if so.has(q[0]):
 			await q[1].call()
 			Comandos.roteiro = null

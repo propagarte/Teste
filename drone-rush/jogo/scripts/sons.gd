@@ -1,6 +1,10 @@
 extends Node
-## Mixagem: canais "Musica" e "Efeitos", com o show atenuado pela distância do palco.
+## Mixagem: um canal com volume próprio para cada coisa; no fim, um limitador deixa tudo alto sem estourar.
 
+const CANAIS := {Musica = "musica", Fundo = "fundo", Efeitos = "efeitos", Ambiente = "ambiente", Drone = "som_drone"}
+
+var musicas: Musicas
+var recuo_drone := 0.0        ## 0 a 1: o motor recua no show e em lugares fechados
 var _curtos := {}
 var _pontos: Array[AudioStreamPlayer3D] = []
 var _vez := 0
@@ -8,16 +12,35 @@ var _vez := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for n in ["Musica", "Efeitos"]:
+	for n in CANAIS:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -0.5
+	lim.pre_gain_db = 2.5
+	lim.release = 0.12
+	AudioServer.add_bus_effect(0, lim)
+	musicas = Musicas.new()
+	add_child(musicas)
 	Config.mudou.connect(aplica)
 	aplica()
 
 
 func aplica() -> void:
 	AudioServer.set_bus_volume_linear(0, Config.d.som)
-	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index("Musica"), Config.d.musica)
+	for n in CANAIS:
+		var v: float = Config.d[CANAIS[n]]
+		if n == "Drone":
+			v *= lerpf(1.0, 0.35, recuo_drone)
+		AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(n), v)
+
+
+## Chamado a cada quadro: o motor baixa aos poucos onde há música ao vivo ou quando o drone entra numa construção.
+func recua_drone(alvo: float, dt: float) -> void:
+	var n := move_toward(recuo_drone, alvo, dt * 0.8)
+	if n != recuo_drone:
+		recuo_drone = n
+		AudioServer.set_bus_volume_linear(AudioServer.get_bus_index("Drone"), Config.d.som_drone * lerpf(1.0, 0.35, n))
 
 
 static func fluxo(nome: String, laco := false) -> AudioStream:

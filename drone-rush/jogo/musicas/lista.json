@@ -1,0 +1,52 @@
+{
+ "batalha/zona_fechada.ogg": {
+  "bpm": 140,
+  "inicio": 0.0,
+  "nome": "Zona Fechada"
+ },
+ "corrida/contra_o_relogio.ogg": {
+  "bpm": 150,
+  "inicio": 0.0,
+  "nome": "Contra o Relógio"
+ },
+ "festival/aurora.ogg": {
+  "bpm": 124,
+  "inicio": 0.0,
+  "nome": "Aurora"
+ },
+ "festival/ceu_aberto.ogg": {
+  "bpm": 138,
+  "inicio": 0.0,
+  "nome": "Céu Aberto"
+ },
+ "festival/noite_alta.ogg": {
+  "bpm": 104,
+  "inicio": 0.0,
+  "nome": "Noite Alta"
+ },
+ "menu/hangar.ogg": {
+  "bpm": 84,
+  "inicio": 0.0,
+  "nome": "Hangar"
+ },
+ "neon/chuva_de_neon.ogg": {
+  "bpm": 100,
+  "inicio": 0.0,
+  "nome": "Chuva de Neon"
+ },
+ "porto/mare_mansa.ogg": {
+  "bpm": 116,
+  "inicio": 0.0,
+  "nome": "Maré Mansa"
+ },
+ "vale/serra_acima.ogg": {
+  "bpm": 78,
+  "inicio": 0.0,
+  "nome": "Serra Acima"
+ },
+ "vila/vila_do_sol.ogg": {
+  "bpm": 92,
+  "inicio": 0.0,
+  "nome": "Vila do Sol"
+ }
+}

@@ -3,14 +3,24 @@ extends CharacterBody3D
 ## Voo estabilizado: comandos proporcionais viram velocidade-alvo; o corpo inclina, acelera, freia e paira.
 
 signal bateu(forca: float)
+signal ligou_turbo
 
 const V_LIVRE := 16.0
 const V_TREINO := 9.0
 const V_PRECISAO := 4.0
+const TURBO := 1.85            ## quantas vezes mais rápido
+const TURBO_DURA := 3.5        ## segundos de carga nas disputas; no voo livre não acaba
+const TURBO_VOLTA := 5.5       ## segundos para encher
 const TETO := 96.0
 const LIMITES: Array[Rect2] = [Rect2(-150, -430, 300, 580), Rect2(110, -430, 312, 262), Rect2(-424, -122, 284, 238), Rect2(44, 90, 388, 352)] ## Vila e Festival; estrada e Distrito Neon; Vale dos Trilhos (x, z)
 
 var vmax := V_LIVRE
+var turbo := false
+var turbo_carga := 1.0
+var turbo_livre := true        ## sem gasto de carga
+var impulso := 0.0             ## 0 a 1, o turbo suavizado (câmera, som, rastro)
+var _seco := false             ## a carga acabou: espera recuperar um pouco
+var _solto := 0.0
 var ativo := false
 var rumo := 0.0
 var vel := Vector3.ZERO
@@ -34,6 +44,7 @@ var _farol: SpotLight3D
 var _motor: AudioStreamPlayer
 var _vento: AudioStreamPlayer
 var _rastros: Array[Node3D] = []
+var _rastro := -1
 var _semente := randf() * 100.0
 var _tempo := 0.0
 
@@ -57,8 +68,8 @@ func _ready() -> void:
 	_farol.light_color = Color(0.86, 0.94, 1.0)
 	_farol.light_energy = 0.0
 	add_child(_farol)
-	_motor = Sons.continuo(self, "motor")
-	_vento = Sons.continuo(self, "vento")
+	_motor = Sons.continuo(self, "motor", "Drone")
+	_vento = Sons.continuo(self, "vento", "Drone")
 	aplica_visual()
 	Config.mudou.connect(aplica_visual)
 
@@ -166,27 +177,36 @@ func aplica_visual() -> void:
 	if _id != Config.d.modelo:
 		_troca_modelo()
 	Drone.pinta(modelo, Config.cor_drone())
+	if _rastro == Config.d.rastro:
+		return
+	_rastro = Config.d.rastro
 	for r in _rastros:
 		r.queue_free()
 	_rastros.clear()
-	if Config.d.rastro > 0:
-		for s in [-1.0, 1.0]:
-			var t := Trail3D.new()
-			t.position = Vector3(0.2 * s, 0.04, 0.16)
-			t.width = 0.055
-			t.lifetime = 0.9
-			var cur := Curve.new()
-			cur.add_point(Vector2(0, 1))
-			cur.add_point(Vector2(1, 0))
-			t.width_curve = cur
-			var sh := Shader.new()
-			sh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\nvoid fragment(){ ALBEDO = COLOR.rgb * 2.2; ALPHA = COLOR.a * 0.8; }"
-			var m := ShaderMaterial.new()
-			m.shader = sh
-			t.material = m
-			t.color = Color(0.15, 0.65, 1.0)
-			add_child(t)
-			_rastros.append(t)
+	var eco: bool = Config.d.rastro > 0
+	# sem o Eco, o rastro só aparece no turbo
+	for s in [-1.0, 1.0]:
+		var t := Trail3D.new()
+		t.position = Vector3(0.2 * s, 0.04, 0.16)
+		t.width = 0.06 if eco else 0.05
+		var cur := Curve.new()
+		cur.add_point(Vector2(0, 1))
+		cur.add_point(Vector2(1, 0))
+		t.width_curve = cur
+		var sh := Shader.new()
+		# some junto da câmera (senão vira uma faixa chapada na frente da tela) e apaga nas beiradas da fita
+		sh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;\nvoid fragment(){ float b = 1.0 - abs(UV.y * 2.0 - 1.0); ALBEDO = COLOR.rgb * (1.0 + b); ALPHA = COLOR.a * smoothstep(0.0, 0.7, b) * smoothstep(0.5, 2.6, -VERTEX.z); }"
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		t.material = m
+		t.color = Color(0.15, 0.65, 1.0) if eco else Color(1.0, 0.42, 0.10)
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(1, 1, 1, 0.75 if eco else 0.55), Color(1, 1, 1, 0.0)])
+		t.color_gradient = g
+		t.lifetime = 0.9 if eco else 0.40
+		t.emitting = eco
+		add_child(t)
+		_rastros.append(t)
 
 
 func coloca(p: Vector3, r: float) -> void:
@@ -195,6 +215,10 @@ func coloca(p: Vector3, r: float) -> void:
 	vel = Vector3.ZERO
 	acel = Vector3.ZERO
 	giro_vel = 0.0
+	turbo = false
+	turbo_carga = 1.0
+	_seco = false
+	Comandos.toque_turbo = false
 	_inclina = Vector2.ZERO
 	rotation = Vector3(0, rumo, 0)
 	reset_physics_interpolation()
@@ -216,6 +240,8 @@ func velocidade_kmh() -> float:
 func _physics_process(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("g_drone", global_position)
 	if not ativo:
+		turbo = false
+		impulso = move_toward(impulso, 0.0, dt * 2.0)
 		_forca = move_toward(_forca, 0.55, dt)
 		_anima(dt)
 		return
@@ -223,8 +249,11 @@ func _physics_process(dt: float) -> void:
 	var vm := V_PRECISAO if prec else vmax
 	var base := Basis(Vector3.UP, rumo)
 	var pedido := Vector3(Comandos.lado, 0.0, -Comandos.frente).limit_length(1.0)
+	_passo_turbo(pedido, prec, dt)
+	if turbo:
+		vm *= TURBO
 	var alvo := base * (pedido * vm)
-	alvo.y = Comandos.sobe * (2.2 if prec else (6.0 if Comandos.sobe > 0.0 else 4.6))
+	alvo.y = Comandos.sobe * (2.2 if prec else (6.0 if Comandos.sobe > 0.0 else 4.6)) * (1.5 if turbo else 1.0)
 	# respiração do pairar: brisa leve quando os comandos estão soltos
 	_tempo += dt
 	var t := _tempo + _semente
@@ -252,11 +281,18 @@ func _physics_process(dt: float) -> void:
 					alvo.x = lerpf(alvo.x, signf(emp) * 4.0 * k, k)
 				else:
 					alvo.z = lerpf(alvo.z, signf(emp) * 4.0 * k, k)
+	# em alta velocidade é preciso começar a frear antes: olha onde o drone pararia
+	for e in [0, 2]:
+		if absf(vel[e]) > 9.0:
+			var para := p
+			para[e] += signf(vel[e]) * (vel[e] * vel[e] / 26.0 + 2.0)
+			if not limites.any(func(r: Rect2): return r.has_point(Vector2(para.x, para.z))) and alvo[e] * vel[e] > 0.0:
+				alvo[e] = 0.0
 	if p.y > teto - 3.0:
 		alvo.y = minf(alvo.y, (teto - p.y) * 1.5)
 	var erro := alvo - vel
 	var freando := pedido.length() < 0.05 or alvo.dot(vel) < 0.0
-	var amax := 15.0 if prec else (14.0 if freando else 10.5)
+	var amax := 15.0 if prec else ((14.0 + maxf(0.0, vel.length() - V_LIVRE) * 0.6) if freando else (24.0 if turbo else 11.5))
 	var quer := (erro * (4.6 if prec else 3.1)).limit_length(amax)
 	acel = acel.lerp(quer, 1.0 - exp(-dt * 11.0))
 	vel += acel * dt
@@ -293,6 +329,32 @@ func _physics_process(dt: float) -> void:
 	_anima(dt)
 
 
+## Liga e gasta a carga do turbo. Na tela ele se desliga sozinho quando o piloto solta os comandos.
+func _passo_turbo(pedido: Vector3, prec: bool, dt: float) -> void:
+	var anda := pedido.length() > 0.25 or absf(Comandos.sobe) > 0.5
+	_solto = 0.0 if anda else _solto + dt
+	if Comandos.toque_turbo and (_solto > 0.6 or prec or _seco):
+		Comandos.toque_turbo = false
+	var antes := turbo
+	turbo = Comandos.turbo and anda and not prec and not _seco and vmax > V_TREINO
+	if turbo and not turbo_livre:
+		turbo_carga = maxf(0.0, turbo_carga - dt / TURBO_DURA)
+		if turbo_carga <= 0.0:
+			_seco = true
+			turbo = false
+	elif not turbo:
+		turbo_carga = minf(1.0, turbo_carga + dt / TURBO_VOLTA)
+		if turbo_carga > 0.3:
+			_seco = false
+	if turbo and not antes:
+		ligou_turbo.emit()
+	impulso = move_toward(impulso, 1.0 if turbo else 0.0, dt * (3.2 if turbo else 1.6))
+
+
+func turbo_seco() -> bool:
+	return _seco
+
+
 func inclinacao() -> Vector2:
 	return _inclina
 
@@ -304,10 +366,13 @@ func _anima(dt: float) -> void:
 	for h in _helices:
 		h.rotation.y = _rot * h.get_meta("sentido")
 	for c in _chamas:
-		c.scale.y = 0.35 + 1.1 * _forca * clampf(0.35 + vel.length() / V_LIVRE, 0.0, 1.2)
+		c.scale.y = 0.35 + 1.1 * _forca * clampf(0.35 + vel.length() / V_LIVRE, 0.0, 1.2) * (1.0 + 0.9 * impulso)
 		c.get_child(0).set_instance_shader_parameter("forca", _forca)
+	if Config.d.rastro == 0:
+		for r in _rastros:
+			r.emitting = impulso > 0.25 and _a_vista
 	var som := 0.0 if get_tree().paused else 1.0
-	_motor.pitch_scale = clampf(0.62 + _forca * 0.62, 0.5, 1.7)
+	_motor.pitch_scale = clampf(0.62 + _forca * 0.62 + impulso * 0.22, 0.5, 1.9)
 	_motor.volume_linear = som * (0.10 + 0.22 * _forca)
 	var v := vel.length() / V_LIVRE
 	_vento.volume_linear = som * clampf(v * v * 0.55, 0.0, 0.6)

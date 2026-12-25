@@ -271,7 +271,53 @@ def sentado(t):
                 palma_L=((-.25, -.2, .95), (0, -1, 0)), palma_R=((-.25, -.2, .95), (0, -1, 0)), cotovelo_L=(.6, -.3, -.7), cotovelo_R=(.6, -.3, -.7), pe_L=(.03, 0, .12, 8, 0), pe_R=(.02, 0, .06, 6, 0))
 
 
-PUBLICO = [salto, palmas, punho, celular, danca, balanco, parado, conversa, andar, sentado]
+def sobe_desce(t, a=.10, b=.30, c=.72, d=.94):
+    """0 embaixo, 1 no alto: sobe entre a e b, desce entre c e d. Começa e termina embaixo, para emendar com as outras animações."""
+    f = lambda x: x * x * (3 - 2 * x)
+    return f(min(1, max(0, (t - a) / (b - a)))) * (1 - f(min(1, max(0, (t - c) / (d - c)))))
+
+
+def ergue(t):  # os braços estão embaixo, sobem, acenam no alto e descem
+    b = t * 4
+    u = sobe_desce(t)
+    k, w = S(b / 4), S(b / 2)
+    ab = .30 * math.sin(math.pi * min(1, u))  # no meio do caminho os braços abrem para os lados, sem atravessar o corpo
+    mao = lambda s: (.13 + ab + .14 * u * s * w, -.90 + 1.80 * u, .16 + .30 * math.sin(math.pi * u))
+    return dict(desloca=(.02 * k, -.012 - .018 * abs(w) * u, 0), bacia=(3 * k, 0, -2 * k), coluna=(-2 * k, 2 - 3 * u, -3 * k * u), cabeca=(5 * k, -2 - 9 * u, 0), boca=2 + 9 * u,
+                mao_L=mao(1), mao_R=mao(-1), dedos_L=(24 - 14 * u, 30 - 18 * u, 8), dedos_R=(28 - 16 * u, 34 - 20 * u, 8),
+                pe_L=(.02, 0, 0, 9, 10 * u * max(0, w)), pe_R=(.03, 0, .03, 12, 10 * u * max(0, -w)))
+
+
+def lanterna(t):  # telefone no alto com a luz acesa, balançando devagar
+    k = S(t)
+    return dict(desloca=(.03 * k, -.010, 0), bacia=(0, 0, -2 * k), coluna=(2 * k, 1, -4 * k), cabeca=(-2, -10, 3 * k), boca=3,
+                mao_R=(.12 - .20 * k, .90, .20), palma_R=((-.14 * k, 1, .08), (.05, .06, -1)), dedos_R=(38, 55, 20), cotovelo_R=(.8, -.3, .3),
+                mao_L=(.13, -.93, .10 + .02 * k), dedos_L=(26, 32, 10), pe_L=(.02, 0, 0, 9, 7 * max(0, -k)), pe_R=(.02, 0, 0, 9, 7 * max(0, k)))
+
+
+def grita(t):  # mãos em concha na boca
+    b = t * 4
+    f = max(0.0, S(b / 4)) ** .5 if t < .5 else max(0.0, S(b / 4 - .5)) ** .5
+    return dict(desloca=(0, -.012 - .02 * f, .01 * f), bacia=(2 * S(t), 0, 0), coluna=(3 * S(t), 2 + 7 * f, 0), cabeca=(2 * S(t), -8 - 4 * f, 0), boca=4 + 16 * f,
+                mao_L=(-.13, .30, .36), mao_R=(-.13, .30, .36), palma_L=((-.10, .72, -.30), (-.8, .1, -.55)), palma_R=((-.10, .72, -.30), (-.8, .1, -.55)),
+                cotovelo_L=(.9, -.6, .2), cotovelo_R=(.9, -.6, .2), dedos_L=(22, 26, 10), dedos_R=(22, 26, 10), pe_L=(.03, 0, .02, 10, 0), pe_R=(.03, 0, -.03, 12, 0))
+
+
+def acena(t):  # um braço no alto acenando para alguém, o outro embaixo
+    w, k = S(t * 4), S(t)
+    return dict(desloca=(.015 * k, -.012, 0), bacia=(3 * k, 0, 1.5), coluna=(5, 1, -3), cabeca=(10 + 5 * k, -5, -2), boca=6,
+                mao_R=(.24 + .13 * w, .82, .20), palma_R=((.25 * w, 1, .05), (0, .1, 1)), dedos_R=(6, 8, 2), cotovelo_R=(.8, -.5, .2),
+                mao_L=(.12, -.90, .16), dedos_L=(26, 32, 10), pe_L=(.02, 0, .03, 9, 0), pe_R=(.02, 0, -.02, 9, 8 * max(0, k)))
+
+
+def cochicho(t):  # inclina para o lado de quem está perto, com a mão junto da boca, e ri
+    k, r = S(t), S(t * 4)
+    return dict(desloca=(-.04, -.015, .05 + .01 * k), bacia=(-3, 0, -2), coluna=(-6 + 2 * k, 9 + 2 * k, 5), cabeca=(-12 + 3 * k, 4 + 2 * r, 6), boca=5 + 4 * r,
+                mao_L=(-.20, .22, .38), palma_L=((-.15, .85, -.25), (-.7, .1, -.6)), dedos_L=(16, 20, 6), cotovelo_L=(.8, -.8, .1),
+                mao_R=(.06, -.62 + .03 * k, .34), dedos_R=(34, 38, 12), cotovelo_R=(.6, -.4, -.7), pe_L=(.02, 0, .04, 12, 0), pe_R=(.02, 0, -.02, 8, 0))
+
+
+PUBLICO = [salto, palmas, punho, celular, danca, balanco, parado, conversa, andar, sentado, ergue, lanterna, grita, acena, cochicho]
 
 
 def animacoes(esq, lista):

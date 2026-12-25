@@ -50,6 +50,7 @@ const CENAS := {
 	"neon_mercado": {p = Vector3(202, 3.2, -287), r = PI, fpv = false},
 	"neon_vagas": {p = Vector3(202, 2.4, -309), r = 0.0, fpv = false},
 	"neon_estacao": {p = Vector3(352, 13.4, -326), r = PI, fpv = false},
+	"neon_trem_curva": {p = Vector3(352, 16, -270), r = PI, fpv = false, segue = "neon", s = 108.0, de = Vector3(16, 9, 20), hud = false},
 	"neon_trem": {p = Vector3(352, 16, -270), r = PI, fpv = false, segue = "neon", de = Vector3(9, 2.5, 13), hud = false},
 	"publico_dia": {livre = Vector3(4, 3.2, -322), alvo = Vector3(-3, 1.4, -335), p = Vector3(-20, 14, -330), r = 0.0, fpv = false, luz = 1},
 	"publico_noite": {livre = Vector3(4, 3.2, -322), alvo = Vector3(-3, 1.4, -335), p = Vector3(-20, 14, -330), r = 0.0, fpv = false},
@@ -106,6 +107,16 @@ const CENAS := {
 	"moeda_perto": {disputa = "moedas", regiao = 3, seg = 1.0, perto = true},
 	"t_moedas": {menu = "moedas"},
 	"t_batalha": {menu = "batalha"},
+	"publico_frente": {livre = Vector3(0, 4.6, -334), alvo = Vector3(1.5, 1.2, -300), p = Vector3(-20, 14, -330), r = 0.0, fpv = false, luz = 2},
+	"publico_perto": {livre = Vector3(3.0, 2.3, -321.5), alvo = Vector3(0.5, 1.45, -312), p = Vector3(-20, 14, -330), r = 0.0, fpv = false, luz = 2},
+	"publico_meio": {livre = Vector3(-6.0, 3.2, -299), alvo = Vector3(-3.0, 1.2, -290), p = Vector3(-20, 14, -330), r = 0.0, fpv = false, luz = 2},
+	"turbo": {p = Vector3(0, 9, 4), r = 0.0, fpv = false, vel = Vector3(0, 0, -30), inc = 2.0, turbo = true},
+	"turbo_fpv": {p = Vector3(0, 5, -190), r = 0.0, fpv = true, vel = Vector3(0, 0, -30), inc = 2.0, turbo = true},
+	"moeda_brilho": {disputa = "moedas", regiao = 0, seg = 6.0, brilho = 2},
+	"moeda_brilho_fpv": {disputa = "moedas", regiao = 0, seg = 6.0, brilho = 2, fpv = true},
+	"ajustes_som": {menu = "ajustes", aba = 2},
+	"ajustes_controles": {menu = "ajustes", aba = 0},
+	"musicas": {menu = "musicas"},
 	"fim_partida": {menu = "fim", resultado = true},
 	"pistas": {menu = "pistas"},
 	"mapa": {p = Vector3(0, 5, 23), r = 0.0, fpv = true, painel = "mapa"},
@@ -156,6 +167,10 @@ func _ready() -> void:
 					tabela = [["Gavião", 2], ["Você", 3], ["Trovão", 1], ["Faísca", 1], ["Corisco", 0], ["Zumbido", 0], ["Libélula", 0], ["Beija-Flor", 0]].map(func(q): return {nome = q[0], abates = q[1], pontos = 0, eu = q[0] == "Você"})})
 			elif c.menu != "menu":
 				j.tela.abre(c.menu)
+				if c.has("aba"):
+					var bs: Array = j.tela._telas.ajustes.find_children("*", "Button", true, false).filter(func(b): return b.text in ["Controles", "Gráficos", "Som e luz"])
+					bs[c.aba].button_pressed = true
+					bs[c.aba].pressed.emit()
 			get_viewport().disable_3d = true
 			for i in 8:
 				await get_tree().process_frame
@@ -184,6 +199,12 @@ func _ready() -> void:
 			j.clima.atualiza(c.p, true)
 			if c.has("vel"):
 				j.drone.vel = c.vel
+			if c.has("turbo"):
+				j.drone.turbo = true
+				j.drone.impulso = 1.0
+				Comandos.roteiro = {frente = 1.0, turbo = true}
+			else:
+				Comandos.roteiro = null
 			if c.has("livre"):
 				j.camera.drone = null
 				j.hud.visible = false
@@ -198,6 +219,9 @@ func _ready() -> void:
 				var q: Node3D = j.mundo.get(c.segue)._trem[1].no
 				j.camera.drone = null
 				j.hud.visible = false
+				if c.segue == "neon" and c.has("s"):
+					j.mundo.neon._trem_s = c.s
+					j.mundo.neon._anda_trem(0.001)
 				if c.segue == "vale": # um pouco antes de parar na estação, com a fumaça já formada
 					var va: Vale = j.mundo.vale
 					va._s = va._para_em + c.get("s", -14.0)
@@ -285,6 +309,17 @@ func _disputa(j: Node3D, c: Dictionary) -> void:
 			pa._dispara(2, o + b * Vector3(4.4 - 0.9 * k, 2.3 - 0.4 * k, -13.0 + 2.6 * k), (b * Vector3(-0.32, -0.16, 1)).normalized())
 		j.hud.feriu(o + b * Vector3(4.6, 0, -15))
 		pa.correndo = false
+	if c.has("brilho"):
+		j.camera.fpv = c.get("fpv", false)
+		j.camera.aplica_visao()
+		pa.correndo = false
+		for i in 3:
+			await get_tree().process_frame
+		pa._br.estoura(j.drone.global_position + Vector3(0, 0, -0.5), Brilho.OURO, true)
+		pa.pilotos[0].pontos = 7
+		j.hud._voam = [0.25, 0.7] as Array[float]
+		for i in c.brilho - 1:
+			await get_tree().process_frame
 	if c.has("boom"):
 		j.drone.coloca(Vector3(-33, 9, -52), 0.0)
 		j.camera.aplica_visao()

@@ -97,7 +97,7 @@ func para() -> void:
 	_fantasma.visible = false
 
 
-func prepara(p: Vector3) -> void:
+func prepara(p: Vector3, com_fantasma := true) -> void:
 	if _id_fantasma != Config.d.modelo:
 		_novo_fantasma()
 	visible = true
@@ -108,7 +108,7 @@ func prepara(p: Vector3) -> void:
 	_antes = p
 	correndo = false
 	var rec = Config.d.recordes.get(pista)
-	_rota_f = rec.rota if rec and oficial else []
+	_rota_f = rec.rota if rec and oficial and com_fantasma else []
 	_pinta()
 
 

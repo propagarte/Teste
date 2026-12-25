@@ -80,3 +80,19 @@ func anda(dt: float) -> void:
 	_giro += dt * 70.0
 	for h in _helices:
 		h.rotation.y = _giro * h.get_meta("sentido")
+
+
+## Drone de outra pessoa (ou piloto virtual contado pelo dono da sala): fica onde a rede disse que está.
+func mostra(e: Dictionary, dt: float, salta := false) -> void:
+	salta = salta or position.distance_squared_to(e.p) > 400.0
+	position = e.p
+	vel = e.v
+	_rumo = e.r
+	rotation = Vector3(0, _rumo, 0)
+	# mesma inclinação que o drone de quem pilota desenha
+	_modelo.rotation = _modelo.rotation.lerp(Vector3(e.i.y, 0, -e.i.x), 1.0 - exp(-dt * 14.0))
+	_giro += dt * 70.0
+	for h in _helices:
+		h.rotation.y = _giro * h.get_meta("sentido")
+	if salta:
+		reset_physics_interpolation()

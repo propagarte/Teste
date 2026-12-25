@@ -23,7 +23,7 @@ const MODELOS := [
 const PADRAO := {
 	qualidade = 2, adaptavel = true, fps = 60, desfoque = 1, luz = 0, mostra_fps = false,
 	esquema = 0, sensibilidade = 1.0, zona_morta = 0.12, vibrar = true,
-	som = 0.9, musica = 0.8, modelo = 0, cor = 0, rastro = 0, eco = false, treino_feito = false,
+	velocidade = 1.2, som = 0.9, musica = 0.8, fundo = 0.5, efeitos = 1.0, ambiente = 0.8, som_drone = 0.4, nome = "", modelo = 0, cor = 0, rastro = 0, eco = false, treino_feito = false,
 	recordes = {}, casas_max = 0, partidas = {}, tiro_auto = 1,
 }
 
@@ -44,6 +44,7 @@ func carrega() -> void:
 	for k in PADRAO:
 		if lido.has(k):
 			d[k] = int(lido[k]) if typeof(PADRAO[k]) == TYPE_INT else lido[k]
+	d.velocidade = clampf(d.velocidade, 0.6, 1.8)
 	d.qualidade = clampi(d.qualidade, 0, NIVEIS.size() - 1)
 	d.modelo = clampi(d.modelo, 0, MODELOS.size() - 1)
 	d.cor = clampi(d.cor, 0, CORES_DRONE.size() - 1)

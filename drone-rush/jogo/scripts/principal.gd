@@ -50,6 +50,7 @@ var _vila: AudioStreamPlayer
 var _cidade: AudioStreamPlayer
 var _larga := 0
 var _largou := true     ## falso durante a contagem de três
+var em_pausa := false   ## menu aberto por cima do voo; em rede o jogo continua por trás
 var _qual := {}
 
 
@@ -107,6 +108,7 @@ func _ready() -> void:
 	partida.aviso.connect(func(t, s): hud.diz(t, s, 2.0))
 	partida.pegou.connect(_pegou)
 	partida.ferido.connect(_ferido)
+	partida.cai.connect(_cai)
 	partida.acertou.connect(func(caiu):
 		hud.acertou(caiu)
 		Sons.toca("acerto", 0.8 if caiu else 1.0, 0.8)
@@ -127,12 +129,28 @@ func _ready() -> void:
 	hud.partida = partida
 	hud.total_passagens = mundo.construcoes
 	hud.botao.connect(_botao)
-	_vila = Sons.continuo(self, "vila")
-	_cidade = Sons.continuo(self, "cidade")
+	mundo.festival.comecou.connect(func(n):
+		if modo == "livre" and mundo.festival.presenca(camera.global_position) > 0.3:
+			hud.diz("No palco: " + n, "", 3.0))
+	_vila = Sons.continuo(self, "vila", "Ambiente")
+	_cidade = Sons.continuo(self, "cidade", "Ambiente")
 	Comandos.acao.connect(_botao)
 	Comandos.controle_mudou.connect(_controle)
 	Config.mudou.connect(aplica_graficos)
+	Config.mudou.connect(func(): drone.vmax = _velocidade())
+	drone.ligou_turbo.connect(func():
+		Sons.toca("turbo", randf_range(0.95, 1.05), 0.9)
+		Comandos.vibra(0.4, 0.10))
 	aplica_graficos(true)
+	Rede.palco = self
+	Rede.meu = drone
+	Rede.comecou.connect(_junto)
+	Rede.acabou.connect(func(_m):
+		if modo != "" or tela.atual in ["sala", "fim"]:
+			menu()
+			tela.abre("junto"))
+	Rede.entrou.connect(func(n): _gente(n + " entrou"))
+	Rede.saiu.connect(func(n): _gente(n + " saiu"))
 	tela.pediu.connect(_pediu)
 	tela.prepara()
 	tela.progresso(1.0, "Pronto")
@@ -196,6 +214,9 @@ func _nova_corrida(lista: Array, pista: String) -> Corrida:
 
 func menu() -> void:
 	get_tree().paused = false
+	em_pausa = false
+	hud.assiste = false
+	camera.segue = null
 	modo = ""
 	_larga += 1
 	_para_tudo()
@@ -218,9 +239,41 @@ func _para_tudo() -> void:
 	drone.teto = Drone.TETO
 
 
-## `lugar` é o ponto de decolagem; nas partidas, a região escolhida.
-func comeca(m: String, lugar := 0) -> void:
+## O dono da sala deu a largada, ou chamou todos de volta para a sala.
+func _junto(d: Dictionary) -> void:
+	if d.is_empty():
+		menu()
+		tela.abre("sala")
+		return
+	var m := str(d.get("modo", ""))
+	var lugar := int(d.get("lugar", 0))
+	if m in ["moedas", "batalha"]:
+		comeca(m, clampi(lugar, 0, Partida.lista().size() - 1), d)
+	elif m == "corrida":
+		comeca(m, Corrida.PISTAS[clampi(lugar, 0, Corrida.PISTAS.size() - 1)].lugar, d)
+	else:
+		comeca("livre", clampi(lugar, 0, LUGARES.size() - 2), d)
+
+
+func _gente(t: String) -> void:
+	Sons.toca("entrou")
+	if modo != "":
+		hud.diz(t, "", 1.8)
+
+
+## Cada pessoa decola um pouco ao lado da outra.
+func _lado_a_lado(l: Dictionary) -> Dictionary:
+	var v := Rede.minha_vaga()
+	var d := Vector3([0.0, 1.3, -1.3][v % 3], 0.0, (v / 3) * 1.4)
+	return {p = l.p + Basis(Vector3.UP, l.r) * d, r = l.r}
+
+
+## `lugar` é o ponto de decolagem; nas partidas, a região escolhida. `junto` é a largada combinada pelo dono da sala.
+func comeca(m: String, lugar := 0, junto := {}) -> void:
 	get_tree().paused = false
+	em_pausa = false
+	hud.assiste = false
+	camera.segue = null
 	modo = m
 	_larga += 1
 	var vez := _larga
@@ -229,7 +282,10 @@ func comeca(m: String, lugar := 0) -> void:
 	tela.fecha()
 	_para_tudo()
 	var disputa := m in ["moedas", "batalha"]
-	var l: Dictionary = partida.prepara(m, lugar) if disputa else LUGARES[lugar]
+	var l: Dictionary = partida.prepara(m, lugar, 0, junto) if disputa else LUGARES[lugar]
+	if junto and not disputa:
+		l = _lado_a_lado(l)
+	drone.visivel(true)
 	if disputa:
 		var a := partida.arena
 		var meia: float = a.raio + (12.0 if m == "moedas" else 30.0)
@@ -240,7 +296,8 @@ func comeca(m: String, lugar := 0) -> void:
 			if Corrida.PISTAS[i].lugar == lugar:
 				corrida = corridas[i]
 		hud.corrida = corrida
-	drone.vmax = Drone.V_TREINO if m == "treino" else Drone.V_LIVRE
+	drone.vmax = _velocidade()
+	drone.turbo_livre = m == "livre"
 	drone.coloca(l.p, l.r)
 	drone.ativo = true
 	camera.orbita = false
@@ -260,7 +317,7 @@ func comeca(m: String, lugar := 0) -> void:
 	mundo.atualiza(l.p, 0.0, true)
 	clima.atualiza(l.p, true)
 	if m == "livre":
-		if lugar == 0:
+		if lugar == 0 and not junto:
 			_rota(3)
 	elif m == "treino":
 		drone.coloca(Vector3(0, 5, 23), 0.0)
@@ -268,11 +325,11 @@ func comeca(m: String, lugar := 0) -> void:
 	elif m == "corrida":
 		var rec = Config.d.recordes.get(corrida.pista)
 		hud.recorde = rec.tempo if rec else 0.0
-		corrida.prepara(l.p)
+		corrida.prepara(l.p, not junto)
 		if await _contagem(vez, ""):
 			corrida.larga()
 	elif disputa:
-		if await _contagem(vez, "Junte mais moedas que os sete rivais" if m == "moedas" else "Vence o último drone no ar"):
+		if await _contagem(vez, "Junte mais moedas que os rivais" if m == "moedas" else "Vence o último drone no ar"):
 			partida.larga()
 
 
@@ -296,18 +353,23 @@ func _contagem(vez: int, dica: String) -> bool:
 	return true
 
 
+func _velocidade() -> float:
+	return Drone.V_TREINO if modo == "treino" else Drone.V_LIVRE * (Rede.velocidade if Rede.em_jogo else Config.d.velocidade)
+
+
 func _rota(i: int) -> void:
 	hud.destino = LUGARES[i].p
 	hud.destino_nome = LUGARES[i].nome
 
 
 func pausa(p := true, qual := "pausa") -> void:
-	if modo == "" or (p and get_tree().paused):
+	if modo == "" or (p and em_pausa) or tela.atual == "fim":
 		return
 	hud.solta_tudo()
-	get_tree().paused = p
+	em_pausa = p
+	get_tree().paused = p and not Rede.em_jogo # em rede ninguém para o voo dos outros: o drone só fica pairando
 	hud.visible = not p
-	Comandos.ativo = not p and _largou
+	Comandos.ativo = not p and _largou and not hud.assiste
 	if p:
 		tela.pos_drone = drone.global_position
 		tela.rumo_drone = drone.rumo
@@ -322,7 +384,23 @@ func _pediu(a: String, v) -> void:
 		"moedas", "batalha": comeca(a, v)
 		"correr": comeca("corrida", Corrida.PISTAS[v].lugar)
 		"continuar": pausa(false) if modo != "" else menu()
-		"recomecar": comeca(modo, _inicio)
+		"recomecar":
+			if Rede.em_jogo:
+				_larga_junto()
+			else:
+				comeca(modo, _inicio)
+		"criar_sala": Rede.cria(v)
+		"entrar_sala": Rede.entra(v, Rede.salas[v].porta)
+		"codigo_sala": Rede.entra_codigo(v)
+		"largar": _larga_junto()
+		"voltar_sala": Rede.volta_sala()
+		"sair_sala":
+			Rede.sai()
+			menu()
+			tela.abre("junto")
+		"ate_amigo":
+			pausa(false)
+			_ate_amigo()
 		"reposicionar":
 			pausa(false)
 			_reposiciona()
@@ -334,6 +412,32 @@ func _pediu(a: String, v) -> void:
 			_rota(v)
 			pausa(false)
 		"decolar": comeca("livre", v)
+		"proxima_musica": mundo.festival.toca_proxima()
+
+
+## Só o dono da sala: sorteia e dá a largada para todos.
+func _larga_junto() -> void:
+	if not Rede.dono:
+		return
+	var m: String = Rede.MODOS[Rede.escolha.modo]
+	Rede.larga(partida.sorteia(Rede.escolha.lugar, m, Rede.jogadores.size()) if m in ["moedas", "batalha"] else {})
+
+
+## No voo livre em rede, leva o drone para onde está a pessoa mais próxima.
+func _ate_amigo() -> void:
+	if modo != "livre":
+		return
+	var perto := 1e9
+	var qual = null
+	for q in Rede.outros():
+		var d: float = q.no.position.distance_to(drone.global_position)
+		if q.no.visible and d < perto:
+			perto = d
+			qual = q
+	if qual:
+		drone.coloca(qual.no.position, qual.no.rotation.y)
+		passagens.salta(qual.no.position)
+		camera.aplica_visao()
 
 
 func _botao(n: String) -> void:
@@ -343,9 +447,13 @@ func _botao(n: String) -> void:
 		if n == "pausa" and tela.atual == "menu" and Comandos.controle >= 0 and Input.is_joy_button_pressed(Comandos.controle, JOY_BUTTON_START):
 			comeca("livre")
 		return
-	if get_tree().paused:
+	if em_pausa:
 		if n == "pausa":
 			pausa(false)
+		return
+	if hud.assiste:
+		if n == "pausa":
+			pausa()
 		return
 	if n.begins_with("lente:"):
 		camera.inclina_por(n.get_slice(":", 1).to_float())
@@ -360,6 +468,7 @@ func _botao(n: String) -> void:
 			if hud.limpo:
 				hud.diz("Tela limpa", "Continue pilotando; toque no centro para voltar", 1.8)
 		"precisao": Comandos.precisao_toque = not Comandos.precisao_toque
+		"turbo": Comandos.toque_turbo = not Comandos.toque_turbo
 		"solo": camera.solo()
 		"nivelar": camera.nivela()
 		"lente_cima": camera.inclina_por(10.0)
@@ -406,10 +515,15 @@ func _notification(o: int) -> void:
 		return
 	match o:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if modo != "" and not get_tree().paused:
+			if modo != "" and not em_pausa and tela.atual == "":
 				pausa()
 			elif tela.atual == "menu":
 				get_tree().quit()
+			elif tela.atual == "sala":
+				_pediu("sair_sala", null)
+			elif tela.atual == "fim":
+				if not Rede.em_jogo:
+					menu()
 			else:
 				tela.volta()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -442,10 +556,15 @@ func _passou(i: int, centro: bool) -> void:
 	Comandos.vibra(0.7 if centro else 0.35, 0.06)
 	if centro:
 		hud.diz("No centro", "", 0.7)
+	if Rede.em_jogo and i + 1 < corrida.arcos.size():
+		Rede.avancei(i + 1, corrida.tempo, false)
 
 
 func _fim_corrida(r: Dictionary) -> void:
 	r.total = corrida.arcos.size()
+	r.junto = Rede.em_jogo
+	if Rede.em_jogo:
+		Rede.avancei(r.total, r.tempo, true)
 	Sons.toca("fim")
 	Comandos.ativo = false
 	hud.visible = false
@@ -462,6 +581,7 @@ func _pegou(quem: int) -> void:
 	if modo == "moedas":
 		Sons.toca("moeda", 1.0 + 0.02 * (partida.pilotos[0].pontos % 8))
 		Comandos.vibra(0.35, 0.05)
+		hud.ganhou_moeda()
 	else:
 		Sons.toca("carga")
 		hud.diz("Energia recuperada", "", 1.0)
@@ -474,7 +594,32 @@ func _ferido(de: Vector3, _quanto: float) -> void:
 	camera.treme(0.22)
 
 
+## Em rede, quem cai vira plateia: a câmera acompanha quem ainda voa até a batalha acabar.
+func _cai() -> void:
+	hud.solta_tudo()
+	Comandos.ativo = false
+	drone.ativo = false
+	drone.vel = Vector3.ZERO
+	drone.visivel(false)
+	camera.treme(1.0)
+	hud.assiste = true
+	hud.diz("Drone destruído", "Assistindo até o fim", 2.4)
+	_acompanha()
+
+
+func _acompanha() -> void:
+	var melhor = null
+	for q in partida.pilotos: # de preferência, uma pessoa
+		if q.vivo and q.no and q.no != drone and (melhor == null or (melhor.bot and not q.bot)):
+			melhor = q
+	camera.segue = melhor.no if melhor else null
+	hud.assistido = melhor.nome if melhor else ""
+
+
 func _fim_partida(r: Dictionary) -> void:
+	if r.junto:
+		_fim_junto(r)
+		return
 	var vez := _larga
 	var chave := "%s:%s" % [r.tipo, r.arena]
 	var antes: int = int(Config.d.partidas.get(chave, 0))
@@ -501,6 +646,29 @@ func _fim_partida(r: Dictionary) -> void:
 	if vez != _larga:
 		return
 	hud.visible = false
+	drone.visivel(true)
+	drone.ativo = true
+	camera.fpv = false
+	camera.orbita = true
+	camera.aplica_visao()
+	tela.resultado(r)
+
+
+## Fim de partida em rede: os recordes de quem joga sozinho não mudam.
+func _fim_junto(r: Dictionary) -> void:
+	var vez := _larga
+	Comandos.ativo = false
+	hud.solta_tudo()
+	var quem: Array = r.tabela.filter(func(q): return q.pos == 1)
+	hud.diz("Você venceu" if r.venceu else ("%s venceu" % quem[0].nome if quem else "Fim da partida"), "", 1.8)
+	Sons.toca("fim", 1.0 if r.venceu else 0.8)
+	await get_tree().create_timer(1.9, false).timeout
+	if vez != _larga:
+		return
+	em_pausa = false
+	hud.visible = false
+	hud.assiste = false
+	camera.segue = null
 	drone.visivel(true)
 	drone.ativo = true
 	camera.fpv = false
@@ -555,9 +723,13 @@ func _nome_area(p: Vector3) -> String:
 # ------------------------------------------------------------------ quadro a quadro
 
 func _physics_process(dt: float) -> void:
-	if modo == "" or get_tree().paused or not drone or not drone.ativo:
+	if Rede.em_jogo:
+		Rede.passo(dt)
+	if modo == "" or get_tree().paused or not drone or not (drone.ativo or hud.assiste):
 		return
-	var p := drone.global_position
+	if hud.assiste and (camera.segue == null or not is_instance_valid(camera.segue) or not camera.segue.visible):
+		_acompanha()
+	var p := drone.global_position if drone.ativo else camera.global_position
 	passagens.passo(p)
 	corrida.passo(p, drone.rumo, dt)
 	partida.automatico = Config.d.tiro_auto == 2 or (Config.d.tiro_auto == 1 and hud.mostra_toque)
@@ -599,7 +771,23 @@ func _process(dt: float) -> void:
 	var som_neon := 0.0 if get_tree().paused else 0.62 * mundo.neon.peso
 	_cidade.volume_linear = move_toward(_cidade.volume_linear, som_neon, dt)
 	_vila.volume_linear = move_toward(_vila.volume_linear, 0.0 if get_tree().paused else 0.55 * smoothstep(-175.0, -95.0, p.z) * smoothstep(230.0, 150.0, p.x) * lerpf(0.4, 1.0, smoothstep(-260.0, -150.0, p.x)) * smoothstep(260.0, 130.0, p.z), dt)
+	_trilha(p, dt)
 	_adapta(dt)
+
+
+## Escolhe a música de fundo pela região ou pela partida; perto do palco ela some e fica só a banda.
+func _trilha(p: Vector3, dt: float) -> void:
+	var m := Sons.musicas
+	var show: float = mundo.festival.presenca(p)
+	if modo == "" or modo == "menu":
+		m.lugar = "menu"
+		show = 0.0
+	elif modo == "corrida" or modo == "batalha":
+		m.lugar = modo
+	else:
+		m.lugar = {"Distrito Neon": "neon", "Vale dos Trilhos": "vale", "Porto Azul": "porto"}.get(_nome_area(p), "vila")
+	m.peso = 1.0 - show
+	Sons.recua_drone(1.0 if camera.orbita else maxf(show * 0.8, 0.5 if camera.dentro else 0.0), dt)
 
 
 # ------------------------------------------------------------------ gráficos

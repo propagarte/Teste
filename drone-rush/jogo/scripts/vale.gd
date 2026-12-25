@@ -67,7 +67,7 @@ func monta() -> void:
 	add_child(_vida)
 	_povo()
 	_monta_trem()
-	Sons.no_espaco(self, "agua", Vector3(-306, 0, 30), 3.0, 46.0)
+	Sons.no_espaco(self, "agua", Vector3(-306, 0, 30), 3.6, 50.0, "Ambiente")
 	mostra(false)
 
 
@@ -226,7 +226,7 @@ func _monta_trem() -> void:
 	_brasa.light_energy = 0.0
 	_brasa.position = Mundo.v3(pt.farol) + Vector3(0, -0.4, -4.0)
 	loco.add_child(_brasa)
-	_som = Sons.no_espaco(loco, "trem", Vector3(0, 1.5, 0), 7.0, 150.0)
+	_som = Sons.no_espaco(loco, "trem", Vector3(0, 1.5, 0), 9.0, 170.0, "Ambiente")
 	_apito = AudioStreamPlayer3D.new()
 	_apito.stream = Sons.fluxo("apito")
 	_apito.bus = "Efeitos"
@@ -364,7 +364,7 @@ func atualiza(cam: Vector3, dt: float) -> void:
 			_som.volume_linear = 0.0
 		return
 	_gente.atualiza(cam)
-	_andantes.atualiza(cam, dt, Festival.BPM / 240.0)
+	_andantes.atualiza(cam, dt, Festival.volta)
 	var anda := clampf(_v / 10.0, 0.0, 1.0)
 	var some := _fora > 0.0
 	_som.pitch_scale = lerpf(0.42, 1.25, anda)

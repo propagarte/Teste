@@ -12,6 +12,19 @@ const PARADO := 6
 const CONVERSA := 7
 const ANDAR := 8
 const SENTADO := 9
+const ERGUE := 10
+const LANTERNA := 11
+const GRITA := 12
+const ACENA := 13
+const COCHICHO := 14
+## Repertórios: a pessoa troca de gesto ao longo da música (tabela REP em gesto.gdshaderinc).
+const AGITA := 20
+const EMBALA := 21
+const OLHA := 22
+const PAPO := 23
+const FILMA := 24
+const TORCE := 25
+const COM_FONE := [CELULAR, LANTERNA, FILMA]
 
 static var _cache := {}
 

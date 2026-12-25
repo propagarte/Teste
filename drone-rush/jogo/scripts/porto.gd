@@ -76,8 +76,8 @@ func monta() -> void:
 	_monta_rebocador()
 	_gaivotas()
 	_monta_farol()
-	Sons.no_espaco(self, "mar", Vector3(96, 0, 306), 16.0, 210.0)
-	Sons.no_espaco(self, "mar", Vector3(236, 0, 408), 9.0, 120.0)
+	Sons.no_espaco(self, "mar", Vector3(96, 0, 306), 18.0, 210.0, "Ambiente")
+	Sons.no_espaco(self, "mar", Vector3(236, 0, 408), 11.0, 120.0, "Ambiente")
 	_buzina = AudioStreamPlayer3D.new()
 	_buzina.stream = Sons.fluxo("buzina")
 	_buzina.bus = "Efeitos"
@@ -492,7 +492,7 @@ func atualiza(cam: Vector3, dt: float) -> void:
 		return
 	_t += dt
 	_gente.atualiza(cam)
-	_andantes.atualiza(cam, dt, Festival.BPM / 240.0)
+	_andantes.atualiza(cam, dt, Festival.volta)
 	for b in _barcos:
 		var f: float = b.get_meta("fase")
 		var t: Transform3D = b.get_meta("base")

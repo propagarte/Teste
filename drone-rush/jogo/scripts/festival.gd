@@ -2,11 +2,20 @@ class_name Festival
 extends Node3D
 ## Festival Aurora: palco, telões, refletores com feixe, fogos, roda-gigante e público no compasso.
 
-const BPM := 124.0
 const CORES := [Color(1.0, 0.18, 0.42), Color(0.10, 0.75, 1.0), Color(1.0, 0.62, 0.10), Color(0.55, 0.22, 1.0), Color(0.15, 1.0, 0.55)]
 
 var mundo: Mundo
+signal comecou(nome: String)
+
+static var volta := 124.0 / 240.0   ## voltas das animações por segundo: quem caminha pela cidade usa o mesmo relógio
+
+var bpm := 124.0
 var musica: AudioStreamPlayer3D
+var nome_musica := ""
+var _inicio := 0.0
+var _base := 0.0              ## batidas já contadas nas músicas anteriores: a dança não dá salto na troca
+var _espera := 0.0            ## intervalo entre músicas, com a plateia gritando
+var _abrindo := false
 var plateia: AudioStreamPlayer3D
 var batida := 0.0
 var _feixes: Array[Dictionary] = []
@@ -25,7 +34,6 @@ var _passeio: Multidao
 var _andantes: Andantes
 var _t_fogos := 6.0
 var _palco := Vector3.ZERO
-var _tempo_livre := 0.0
 var _aceso := true
 
 
@@ -54,10 +62,56 @@ func monta(d: Dictionary) -> void:
 	_monta_luzes(t)
 	_monta_gente(d, t)
 	_monta_fogos()
-	musica = Sons.no_espaco(self, "show", _palco + Vector3(0, 7, 6), 26.0, 420.0, "Musica")
+	musica = AudioStreamPlayer3D.new()
+	musica.bus = "Musica"
+	musica.unit_size = 30.0
+	musica.max_distance = 420.0
+	musica.max_db = 0.0
+	musica.attenuation_filter_cutoff_hz = 6500.0
+	musica.position = _palco + Vector3(0, 7, 6)
+	add_child(musica)
+	musica.finished.connect(func(): _espera = 3.2)
+	Sons.musicas.mudou_lista.connect(func(l):
+		if l == "festival":
+			toca_proxima())
+	toca_proxima()
 	musica.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	musica.panning_strength = 0.6
-	plateia = Sons.no_espaco(self, "publico", _palco + Vector3(0, 2, 30), 11.0, 120.0)
+	plateia = Sons.no_espaco(self, "publico", _palco + Vector3(0, 2, 30), 12.0, 130.0, "Ambiente")
+
+
+## 1 junto ao palco, 0 longe: quanto a banda domina o som.
+func presenca(p: Vector3) -> float:
+	return smoothstep(230.0, 110.0, p.distance_to(_palco)) * smoothstep(235.0, 190.0, p.x)
+
+
+func toca_proxima() -> void:
+	var q := Sons.musicas.proxima("festival")
+	_espera = 0.0
+	if q.is_empty() or _abrindo:
+		return
+	_abrindo = true
+	WorkerThreadPool.add_task(func():
+		var s := Musicas.abre(q.arq)
+		(func():
+			_abrindo = false
+			if s == null:
+				_espera = 1.0
+				return
+			if s is AudioStreamOggVorbis or s is AudioStreamMP3:
+				s.loop = false
+			_base = ceilf(batida / 16.0) * 16.0
+			bpm = q.bpm
+			while bpm > 150.0: # música muito rápida ou lenta: o público acompanha na metade ou no dobro
+				bpm *= 0.5
+			while bpm < 75.0:
+				bpm *= 2.0
+			volta = bpm / 240.0
+			_inicio = q.inicio
+			nome_musica = q.nome
+			musica.stream = s
+			musica.play()
+			comecou.emit(q.nome)).call_deferred())
 
 
 func _monta_roda(p: Vector3) -> void:
@@ -156,7 +210,7 @@ func _monta_luzes(t: Transform3D) -> void:
 
 
 func _monta_gente(d: Dictionary, t: Transform3D) -> void:
-	_publico = _multidao(d.gente, 5)
+	_publico = _multidao(_repertorio(d.gente), 5)
 	_passeio = _multidao(d.passeio, 9, true)
 	_andantes = Andantes.new()
 	add_child(_andantes)
@@ -172,6 +226,51 @@ func _monta_gente(d: Dictionary, t: Transform3D) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## O mapa diz onde cada pessoa está e do que ela gosta; aqui cada uma ganha um repertório que muda ao longo da música.
+## [animação, x, z, giro, escala]
+func _repertorio(gente: Array) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = 41
+	var l := gente.map(func(g): return (g as Array).duplicate())
+	var casa := {}
+	for i in l.size():
+		casa[Vector2i(roundi(l[i][1] / 0.62), roundi(l[i][2] / 0.62))] = i
+	var usado := {}
+	for i in l.size():
+		var g: Array = l[i]
+		if usado.has(i):
+			continue
+		var frente: bool = g[2] < -300.0
+		# duplas conversando, mais no meio e no fundo
+		if r.randf() < (0.035 if frente else 0.11):
+			for v in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
+				var j: int = casa.get(Vector2i(roundi(g[1] / 0.62), roundi(g[2] / 0.62)) + v, -1)
+				if j < 0 or usado.has(j):
+					continue
+				var o: Array = l[j]
+				# os dois ficam meio de lado: um para o outro, sem dar as costas ao palco
+				var a := atan2(o[1] - g[1], o[2] - g[2])
+				g[3] = a + clampf(angle_difference(a, g[3]), -0.45, 0.45)
+				o[3] = a + PI + clampf(angle_difference(a + PI, o[3]), -0.45, 0.45)
+				g[0] = Pessoa.PAPO
+				o[0] = Pessoa.PAPO
+				usado[i] = true
+				usado[j] = true
+				break
+			if usado.has(i):
+				continue
+		var s := r.randf()
+		match int(g[0]):
+			Pessoa.CELULAR: g[0] = Pessoa.CELULAR if s < 0.40 else (Pessoa.LANTERNA if s < 0.62 else Pessoa.FILMA)
+			Pessoa.SALTO, Pessoa.PUNHO:
+				g[0] = Pessoa.AGITA if s < 0.62 else (Pessoa.TORCE if s < 0.86 else g[0])
+			Pessoa.PALMAS: g[0] = Pessoa.EMBALA if s < 0.6 else (Pessoa.TORCE if s < 0.85 else g[0])
+			Pessoa.BALANCO: g[0] = Pessoa.EMBALA if s < 0.55 else (Pessoa.LANTERNA if s < 0.68 else (Pessoa.OLHA if s < 0.88 else g[0]))
+			Pessoa.DANCA: g[0] = Pessoa.EMBALA if s < 0.5 else (Pessoa.OLHA if s < 0.7 else g[0])
+			_: g[0] = Pessoa.OLHA if s < 0.7 else g[0]
+	return l
+
+
 func _multidao(lista: Array, semente: int, sombra := false) -> Multidao:
 	var r := RandomNumberGenerator.new()
 	r.seed = semente
@@ -179,7 +278,7 @@ func _multidao(lista: Array, semente: int, sombra := false) -> Multidao:
 	for g in lista:
 		var a := int(g[0])
 		# pulo, palmas e punho seguem a batida; os outros movimentos ficam soltos
-		var f := (r.randi() % 4) * 0.25 + r.randf_range(0.0, 0.035) if a <= Pessoa.PUNHO else r.randf()
+		var f := (r.randi() % 4) * 0.25 + r.randf_range(0.0, 0.035) if a <= Pessoa.PUNHO or a >= Pessoa.AGITA else r.randf()
 		l.append({t = Pessoa.PUBLICO[r.randi() % 10], x = Transform3D(Basis(Vector3.UP, g[3]).scaled(Vector3.ONE * g[4]), Vector3(g[1], 0.0, g[2])), a = a, f = f})
 	var m := Multidao.new()
 	add_child(m)
@@ -277,10 +376,14 @@ func aplica_qualidade() -> void:
 func atualiza(cam: Vector3, dt: float, noite: float) -> void:
 	if musica.playing:
 		var pos := musica.get_playback_position() + AudioServer.get_time_since_last_mix()
-		batida = pos * BPM / 60.0
+		batida = _base + (pos - _inicio) * bpm / 60.0
 	else:
-		_tempo_livre += dt
-		batida = _tempo_livre * BPM / 60.0
+		batida += dt * bpm / 60.0
+		if _espera > 0.0:
+			_espera -= dt
+			if _espera <= 0.0:
+				toca_proxima()
+	plateia.volume_linear = move_toward(plateia.volume_linear, 1.0 if _espera > 0.0 else 0.62, dt * 0.8)
 	RenderingServer.global_shader_parameter_set("g_batida", batida)
 	var perto := cam.distance_to(_palco) < 330.0 and cam.x < 235.0 # dentro do Distrito Neon, o show é só som ao longe
 	if perto != _aceso:
@@ -296,7 +399,7 @@ func atualiza(cam: Vector3, dt: float, noite: float) -> void:
 	_clarao = maxf(0.0, _clarao - dt * 2.8)
 	RenderingServer.global_shader_parameter_set("g_clarao", Vector4(_clarao_p.x, _clarao_p.y, _clarao_p.z, _clarao))
 	_passeio.atualiza(cam)
-	_andantes.atualiza(cam, dt, BPM / 240.0)
+	_andantes.atualiza(cam, dt, volta)
 	_publico.visible = perto and cam.distance_to(_palco) < 260.0
 	banda.visible = perto
 	if not perto:

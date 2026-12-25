@@ -54,7 +54,7 @@ func monta(pessoas: Array, semente := 7, sombra := false) -> void:
 		_cel[ch].d[p.t].append_array(eu)
 		pes.append_array(eu.slice(0, 12))
 		tipos[p.t] = tipos.get(p.t, 0) + 1
-		if p.a == Pessoa.CELULAR:
+		if p.a in Pessoa.COM_FONE:
 			if not fones.has(p.t):
 				fones[p.t] = PackedFloat32Array()
 			fones[p.t].append_array(eu)
@@ -79,6 +79,7 @@ func monta(pessoas: Array, semente := 7, sombra := false) -> void:
 		no.multimesh.buffer = fones[t]
 		no.visibility_range_end = 60.0
 		no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_lanternas(t, fones[t], caixa)
 	if sombra: # a sombra sai da malha mais leve: ninguém nota a diferença no chão
 		for t in tipos:
 			var tudo := PackedFloat32Array()
@@ -100,6 +101,35 @@ static func _malha_sombra(t: String) -> Mesh:
 		_so_sombra[t] = Pessoa.copia(t, 4)
 		(_so_sombra[t].surface_get_material(0) as ShaderMaterial).set_shader_parameter("faixa", Vector2(-1.0, 45.0))
 	return _so_sombra[t]
+
+
+## Um clarão por telefone aceso, preso à mão de quem segura.
+func _lanternas(t: String, dados: PackedFloat32Array, caixa: AABB) -> void:
+	var acesos := PackedFloat32Array()
+	for k in range(0, dados.size(), N):
+		if int(dados[k + N - 1]) != Pessoa.CELULAR:
+			acesos.append_array(dados.slice(k, k + N))
+	if acesos.is_empty():
+		return
+	var p := Pessoa.pega(t)
+	var a: Array = p.malhas[3].surface_get_arrays(0)
+	var meio := Vector3.ZERO
+	for v: Vector3 in a[Mesh.ARRAY_VERTEX]:
+		meio += v / a[Mesh.ARRAY_VERTEX].size()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.0
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/pessoa_luz.gdshader")
+	m.set_shader_parameter("t_ossos", p.ossos)
+	m.set_shader_parameter("quadros", float(p.info.quadros))
+	m.set_shader_parameter("ponto", meio)
+	m.set_shader_parameter("osso_mao", int(a[Mesh.ARRAY_CUSTOM0][0]))
+	q.material = m
+	var no := _no(q, caixa)
+	@warning_ignore("integer_division")
+	no.multimesh.instance_count = acesos.size() / N
+	no.multimesh.buffer = acesos
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _no(malha: Mesh, caixa: AABB) -> MultiMeshInstance3D:

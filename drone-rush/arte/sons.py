@@ -1,4 +1,4 @@
-"""Sintetiza todos os sons e a música do jogo. Nada é amostrado de terceiros.
+"""Sintetiza todos os efeitos sonoros do jogo (as músicas estão em musicas.py). Nada é amostrado de terceiros.
 Uso: python sons.py <pasta de saída>"""
 import sys, os, subprocess
 import numpy as np
@@ -27,8 +27,12 @@ def laco(x, f=.25):
     return y
 
 
-def salva(nome, x, pico=.85, q=5):
-    x = x / (np.abs(x).max() + 1e-9) * pico
+def salva(nome, x, pico=.85, q=5, forca=0):
+    """forca: quanto achatar os picos. O alto-falante do celular quase não reproduz graves e o ouvido julga pela média: sem isso, efeito curto soa fraco."""
+    x = x / (np.abs(x).max() + 1e-9)
+    if forca:
+        x = np.tanh(x * forca) / np.tanh(forca)
+    x = x * pico
     ch = 1 if x.ndim == 1 else x.shape[1]
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "-", "-c:a", "libvorbis", "-q:a", str(q), f"{sys.argv[1]}/{nome}.ogg"], stdin=subprocess.PIPE)
     p.communicate(x.astype(np.float32).tobytes())
@@ -61,7 +65,8 @@ def sino(f, d=1.8, br=1.0):
 def batida_colisao():
     t = T(.5)
     x = np.sin(2 * np.pi * (95 * np.exp(-t * 9) + 45) * t) * np.exp(-t * 14) * 1.3
-    return x + passa(rng.standard_normal(len(t)), 700, 6000) * np.exp(-t * 38) * .8
+    casca = sum(np.sin(2 * np.pi * f * t) * np.exp(-t * d) for f, d in ((612, 30), (971, 38), (1540, 48), (2310, 60)))  # plástico e fibra
+    return x + passa(rng.standard_normal(len(t)), 500, 6000) * np.exp(-t * 26) * 1.5 + casca * .55
 
 
 def vila():
@@ -213,8 +218,8 @@ def buzina():
     e = np.minimum(t / .22, 1) * np.clip((3.6 - t) / .5, 0, 1)
     f = 1 - .03 * np.exp(-t * 6)
     p = 2 * np.pi * np.cumsum(f) / SR
-    x = sum(a * np.sign(np.sin(p * h)) * np.abs(np.sin(p * h)) ** .7 for h, a in ((87.3, 1), (110.2, .8), (130.8, .5)))
-    x = passa(x, 50, 900) * e * (1 + .05 * np.sin(2 * np.pi * 4.3 * t))
+    x = np.tanh(2.2 * sum(a * (np.sin(p * h) + .6 * np.sin(2 * p * h) + .5 * np.sin(3 * p * h) + .35 * np.sin(5 * p * h) + .2 * np.sin(7 * p * h)) for h, a in ((87.3, 1), (110.2, .8), (130.8, .5))))
+    x = passa(x, 50, 1700) * e * (1 + .05 * np.sin(2 * np.pi * 4.3 * t))
     y = x.copy()
     for s, g in ((.9, .30), (1.9, .16), (2.6, .08)):
         k = int(s * SR)
@@ -222,53 +227,107 @@ def buzina():
     return y
 
 
+def eco(x, voltas=((.11, .30), (.19, .20), (.31, .12)), cauda=.35):
+    """Pequena sala: dá corpo sem embolar."""
+    y = np.concatenate([x, np.zeros(int(cauda * SR))])
+    z = y.copy()
+    for s, g in voltas:
+        k = int(s * SR)
+        z[k:] += passa(y, 300, 6000)[:-k] * g
+    return z
+
+
 def moeda():
-    """Duas notas de sino, a segunda uma quinta acima."""
-    t = T(.7)
+    """Metal batendo, duas notas de sino e uma chuva de brilhos que sobe."""
+    t = T(.95)
     x = np.zeros_like(t)
-    for t0, f in ((0, 1318.5), (.07, 1975.5)):
+    for t0, f, v in ((0, 1318.5, 1), (.065, 1975.5, 1.15)):
         u = np.maximum(t - t0, 0)
-        x += sum(a * np.sin(2 * np.pi * f * h * u) * np.exp(-u * d) for h, a, d in ((1, 1, 9), (2.0, .45, 14), (3.01, .25, 20), (5.4, .12, 34))) * (t >= t0)
-    return x
+        x += v * sum(a * np.sin(2 * np.pi * f * h * u) * np.exp(-u * d) for h, a, d in ((1, 1, 7), (.5, .35, 9), (2.0, .55, 11), (3.01, .32, 16), (5.4, .16, 30))) * (t >= t0) * np.minimum(1, u * 900)
+    for k in range(9):  # brilho
+        u = t - (.10 + .042 * k)
+        f = 2637 * 2 ** ([0, 4, 7, 12, 16, 19, 24, 19, 24][k] / 24)
+        x += np.where(u > 0, np.sin(2 * np.pi * f * u) * np.exp(-np.maximum(u, 0) * 26), 0) * .26 * (1 - k * .05)
+    x += passa(rng.standard_normal(len(t)), 5000) * np.exp(-t * 60) * .35
+    return eco(x, ((.09, .22), (.17, .14)), .2)
 
 
 def carga():
-    """Energia subindo: três notas em arpejo com brilho."""
-    t = T(.9)
+    """Energia subindo: varredura ascendente, quatro notas em arpejo e um brilho no fim."""
+    t = T(1.15)
     x = np.zeros_like(t)
-    for k, f in enumerate((523.25, 659.25, 1046.5)):
-        u = np.maximum(t - .085 * k, 0)
-        x += (np.sin(2 * np.pi * f * u) + .3 * np.sin(4 * np.pi * f * u + .4)) * np.exp(-u * 5.5) * np.minimum(u * 90, 1) * (.7 + .15 * k)
-    return x
+    for k, f in enumerate((523.25, 659.25, 784.0, 1046.5)):
+        u = np.maximum(t - .075 * k, 0)
+        x += (np.sin(2 * np.pi * f * u) + .5 * np.sin(4 * np.pi * f * u + .4) + .25 * np.sin(6 * np.pi * f * u)) * np.exp(-u * 4.6) * np.minimum(u * 120, 1) * (.75 + .12 * k)
+    f = 260 * 2 ** (t / .42 * 2)
+    x += passa(np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)), 400, 4200) * np.clip(1 - t / .42, 0, 1) * np.minimum(t * 12, 1) * .42
+    return eco(x)
 
 
 def tiro():
-    """Disparo de energia: queda rápida de tom com um estalo de ar."""
-    t = T(.30)
-    f = 320 + 2100 * np.exp(-t * 26)
-    fase = 2 * np.pi * np.cumsum(f) / SR
-    x = (np.sin(fase) + .35 * np.sin(2.01 * fase)) * np.exp(-t * 17)
-    return x * np.minimum(t * 900, 1) + passa(rng.normal(0, 1, len(t)), 1400, 8000) * np.exp(-t * 60) * .55 + np.sin(2 * np.pi * 95 * t) * np.exp(-t * 28) * .5
+    """Disparo de energia: estalo, queda rápida de tom com dente de serra e um soco grave."""
+    t = T(.36)
+    f = 260 + 2500 * np.exp(-t * 24)
+    p = np.cumsum(f) / SR
+    x = (np.sin(2 * np.pi * p) + .6 * (2 * (p * 1.005 % 1) - 1) + .35 * np.sin(4.03 * np.pi * p)) * np.exp(-t * 13)
+    return passa(x * np.minimum(t * 1500, 1), 110, 9000) + passa(rng.normal(0, 1, len(t)), 1200, 9000) * np.exp(-t * 45) * .8 + np.sin(2 * np.pi * np.cumsum(70 + 160 * np.exp(-t * 30)) / SR) * np.exp(-t * 18) * 1.0
 
 
 def explosao():
-    t = T(2.4)
+    t = T(2.8)
     r = rng.normal(0, 1, len(t))
-    grave = passa(r, 28, 170) * np.exp(-t * 2.3) * 5 + np.sin(2 * np.pi * np.cumsum(34 + 62 * np.exp(-t * 9)) / SR) * np.exp(-t * 4.5) * 1.3
-    meio = passa(r, 170, 1800) * np.exp(-t * 6.5) * 2.0
-    agudo = passa(r, 2200, 9000) * np.exp(-t * 26) * 1.2
+    grave = passa(r, 28, 190) * np.exp(-t * 2.0) * 5 + np.sin(2 * np.pi * np.cumsum(36 + 80 * np.exp(-t * 9)) / SR) * np.exp(-t * 3.8) * 1.5
+    meio = passa(r, 190, 2200) * (np.exp(-t * 5.0) * 2.6 + np.exp(-t * 1.7) * .5)
+    agudo = passa(r, 2200, 10000) * np.exp(-t * 20) * 1.9
     cacos = np.zeros_like(t)
-    for _ in range(16):
-        i = int(rng.uniform(.10, .95) * SR)
-        m = int(.09 * SR)
-        cacos[i:i + m] += np.sin(2 * np.pi * rng.uniform(1700, 5200) * np.arange(m) / SR) * np.exp(-np.arange(m) / SR * rng.uniform(40, 95)) * rng.uniform(.05, .2)
-    return np.tanh((grave + meio + agudo) * 1.3) * np.minimum(t * 700, 1) + cacos
+    for _ in range(26):
+        i = int(rng.uniform(.10, 1.3) * SR)
+        m = int(.10 * SR)
+        cacos[i:i + m] += np.sin(2 * np.pi * rng.uniform(1500, 5200) * np.arange(m) / SR) * np.exp(-np.arange(m) / SR * rng.uniform(35, 90)) * rng.uniform(.08, .28)
+    return np.tanh((grave + meio + agudo) * 1.5) * np.minimum(t * 900, 1) + cacos
 
 
 def acerto():
     """Confirmação seca de que o tiro acertou."""
-    t = T(.16)
-    return (np.sin(2 * np.pi * 1850 * t) + .6 * np.sin(2 * np.pi * 2770 * t)) * np.exp(-t * 48) + passa(rng.normal(0, 1, len(t)), 2500, 9000) * np.exp(-t * 120) * .5
+    t = T(.22)
+    return (np.sin(2 * np.pi * 1480 * t) + .8 * np.sin(2 * np.pi * 2220 * t) + .4 * np.sin(2 * np.pi * 4440 * t)) * np.exp(-t * 32) + passa(rng.normal(0, 1, len(t)), 2000, 9000) * np.exp(-t * 90) * .9
+
+
+def turbo():
+    """Sopro de turbina que abre e sobe, com um chute grave na saída."""
+    t = T(1.25)
+    e = np.minimum(t / .07, 1) * np.exp(-np.maximum(t - .18, 0) * 3.1)
+    r = rng.standard_normal(len(t))
+    x = np.zeros_like(t)
+    for k in range(6):  # filtro que varre: faixas de ruído entrando uma depois da outra
+        c = 420 * 1.75 ** k
+        x += passa(r, c * .75, c * 1.35) * np.exp(-((t - .04 - .07 * k) / (.10 + .10 * k)) ** 2) * 1.7
+    f = 210 * 2 ** (np.minimum(t, .5) / .5 * 1.55)
+    p = np.cumsum(f) / SR
+    x += passa(2 * (p % 1) - 1 + .7 * (2 * (p * 1.008 % 1) - 1), 250, 5200) * e * .42
+    x += passa(r, 900, 7000) * e * .35
+    return x * e ** .5 + np.sin(2 * np.pi * np.cumsum(48 + 110 * np.exp(-t * 20)) / SR) * np.exp(-t * 9) * 1.2
+
+
+def alerta():
+    """Dois avisos: a zona vai fechar."""
+    t = T(.85)
+    x = np.zeros_like(t)
+    for t0 in (0, .24):
+        u = np.maximum(t - t0, 0)
+        p = 2 * np.pi * (740 - 120 * u) * u
+        x += (np.sin(p) + .5 * np.sin(2 * p) + .35 * np.sin(3 * p)) * (t >= t0) * np.minimum(u * 200, 1) * np.exp(-u * 11)
+    return eco(x)
+
+
+def entrou():
+    """Alguém chegou na sala."""
+    t = T(.8)
+    x = np.zeros_like(t)
+    for t0, f in ((0, 587.3), (.11, 880.0)):
+        u = np.maximum(t - t0, 0)
+        x += (np.sin(2 * np.pi * f * u) + .4 * np.sin(4 * np.pi * f * u) + .15 * np.sin(8 * np.pi * f * u)) * (t >= t0) * np.minimum(u * 300, 1) * np.exp(-u * 7)
+    return eco(x)
 
 
 def show():
@@ -367,26 +426,28 @@ if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)
     salva("motor", motor())
     salva("vento", vento())
-    salva("colisao", batida_colisao())
+    salva("colisao", batida_colisao(), .95, forca=2.2)
     salva("vila", vila(), .6)
     salva("publico", publico(), .7)
     salva("agua", agua(), .5)
-    salva("show", show(), .92, 6)
-    salva("fogos", fogos())
-    salva("sino_igreja", sino(233, 5.0, 1.5) + .6 * sino(311, 5.0) * .5)
-    salva("arco", sino(880, 1.4), .6)
-    salva("centro", np.concatenate([sino(1318.5, .09), sino(1760, 1.4)]), .55)
+    salva("fogos", fogos(), .95, forca=3)
+    salva("sino_igreja", sino(233, 5.0, 1.5) + .6 * sino(311, 5.0) * .5, .9, forca=1.5)
+    salva("arco", eco(sino(880, 1.4, 1.8) + .5 * np.pad(sino(1318.5, 1.4, 1.6), (int(.1 * SR), 0))[:len(T(1.4))]), .9, forca=2)
+    salva("centro", eco(np.concatenate([sino(1318.5, .09, 1.8), sino(1760, 1.4, 1.8)])), .9, forca=2)
     t = T(.07)
-    salva("toque", np.sin(2 * np.pi * 1250 * t) * np.exp(-t * 90) + .4 * np.sin(2 * np.pi * 2500 * t) * np.exp(-t * 130), .4)
-    salva("fim", sum(np.pad(sino(f, 2.2), (int(i * .13 * SR), int((4 - i) * .13 * SR))) for i, f in enumerate((523.3, 659.3, 784, 987.8, 1046.5))), .7)
+    salva("toque", np.sin(2 * np.pi * 1250 * t) * np.exp(-t * 90) + .4 * np.sin(2 * np.pi * 2500 * t) * np.exp(-t * 130), .8, forca=1.5)
+    salva("fim", sum(np.pad(sino(f, 2.2), (int(i * .13 * SR), int((4 - i) * .13 * SR))) for i, f in enumerate((523.3, 659.3, 784, 987.8, 1046.5))), .92, forca=1.8)
     salva("cidade", cidade(), .6)
     salva("trem", trem(), .75)
     salva("apito", apito(), .7)
     salva("mar", mar(), .6)
-    salva("gaivota", gaivota(), .5)
+    salva("gaivota", gaivota(), .8, forca=1.4)
     salva("buzina", buzina(), .8)
-    salva("moeda", moeda(), .55)
-    salva("carga", carga(), .55)
-    salva("tiro", tiro(), .55)
-    salva("explosao", explosao(), .9)
-    salva("acerto", acerto(), .45)
+    salva("moeda", moeda(), .95, forca=2)
+    salva("carga", carga(), .95, forca=2)
+    salva("tiro", tiro(), .95, forca=2.4)
+    salva("explosao", explosao(), .8, forca=1.6)
+    salva("acerto", acerto(), .95, forca=2.2)
+    salva("turbo", turbo(), .95, forca=1.8)
+    salva("alerta", alerta(), .9, forca=1.8)
+    salva("entrou", entrou(), .9, forca=1.6)

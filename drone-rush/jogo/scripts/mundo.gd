@@ -288,7 +288,7 @@ func monta() -> void:
 	await porto.monta()
 	await _passo(0.97, "Acendendo as luzes")
 	_pool_luzes()
-	Sons.no_espaco(self, "agua", Vector3(0, 1.5, -2), 2.2, 34.0)
+	Sons.no_espaco(self, "agua", Vector3(0, 1.5, -2), 2.6, 38.0, "Ambiente")
 	aplica_qualidade()
 
 

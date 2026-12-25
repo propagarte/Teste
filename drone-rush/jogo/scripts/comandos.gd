@@ -14,6 +14,8 @@ var inclina := 0.0
 var precisao := false
 var atira := false
 var toque_tiro := false
+var turbo := false
+var toque_turbo := false      ## na tela o turbo fica ligado depois do toque: os polegares estão ocupados pilotando
 
 var toque_esq := Vector2.ZERO
 var toque_dir := Vector2.ZERO
@@ -64,9 +66,10 @@ func _process(_dt: float) -> void:
 		sobe = roteiro.get("sobe", 0.0); giro = roteiro.get("giro", 0.0)
 		precisao = roteiro.get("precisao", false); inclina = 0.0
 		atira = roteiro.get("atira", false)
+		turbo = roteiro.get("turbo", false)
 		return
 	if not ativo:
-		lado = 0.0; frente = 0.0; sobe = 0.0; giro = 0.0; inclina = 0.0; precisao = false; atira = false
+		lado = 0.0; frente = 0.0; sobe = 0.0; giro = 0.0; inclina = 0.0; precisao = false; atira = false; turbo = false; toque_turbo = false
 		return
 	var b := eixos_brutos()
 	var tecla := func(a: Key, c: Key) -> float: return float(Input.is_physical_key_pressed(c)) - float(Input.is_physical_key_pressed(a))
@@ -82,7 +85,10 @@ func _process(_dt: float) -> void:
 	if controle >= 0:
 		inclina += float(Input.is_joy_button_pressed(controle, JOY_BUTTON_DPAD_UP)) - float(Input.is_joy_button_pressed(controle, JOY_BUTTON_DPAD_DOWN))
 	precisao = precisao_toque or Input.is_physical_key_pressed(KEY_SHIFT) or _eixo(JOY_AXIS_TRIGGER_LEFT) > 0.4
-	atira = toque_tiro or Input.is_physical_key_pressed(KEY_SPACE) or _eixo(JOY_AXIS_TRIGGER_RIGHT) > 0.4
+	var gatilho := Input.is_physical_key_pressed(KEY_SPACE) or _eixo(JOY_AXIS_TRIGGER_RIGHT) > 0.4
+	atira = toque_tiro or (gatilho and Partida.em_batalha)
+	# fora da batalha o gatilho direito não atira: vira acelerador
+	turbo = toque_turbo or Input.is_physical_key_pressed(KEY_CTRL) or (gatilho and not Partida.em_batalha) or (controle >= 0 and Input.is_joy_button_pressed(controle, JOY_BUTTON_LEFT_SHOULDER))
 
 
 func _unhandled_input(ev: InputEvent) -> void:

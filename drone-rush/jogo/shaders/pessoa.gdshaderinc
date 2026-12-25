@@ -2,20 +2,16 @@
 // INSTANCE_CUSTOM: rgb = cor da camisa, a = animação + fase. COLOR: rgb = cor da calça, a = tom da pele.
 #include "res://shaders/clarao.gdshaderinc"
 #include "res://shaders/rua.gdshaderinc"
-global uniform float g_batida;
+#include "res://shaders/gesto.gdshaderinc"
 uniform sampler2D t_cor : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D t_normal : hint_normal, filter_linear_mipmap, repeat_disable;
-uniform sampler2D t_ossos : filter_nearest, repeat_disable;
-uniform float quadros = 48.0;
-uniform float ritmo = 0.25; // voltas da animação por batida
 uniform vec2 faixa = vec2(-1.0, 1.0e6); // de que distância até que distância da câmera este nível de detalhe aparece
 varying vec3 cima;
 varying vec4 baixo;
 varying vec3 raio;
-
-mat4 osso(int b, int linha) {
-	return transpose(mat4(texelFetch(t_ossos, ivec2(b * 3, linha), 0), texelFetch(t_ossos, ivec2(b * 3 + 1, linha), 0), texelFetch(t_ossos, ivec2(b * 3 + 2, linha), 0), vec4(0.0, 0.0, 0.0, 1.0)));
-}
+#ifdef FONE
+varying float acesa;
+#endif
 
 mat4 junta(ivec4 b, vec4 w, int linha) {
 #ifdef UM_OSSO
@@ -44,16 +40,25 @@ void vertex() {
 		cima = vec3(0.0);
 		baixo = vec4(0.0);
 	} else {
-	float anim = floor(INSTANCE_CUSTOM.a);
-	float q = fract(g_batida * ritmo + (INSTANCE_CUSTOM.a - anim) * 1.0001) * quadros;
+	vec4 g = gesto(INSTANCE_CUSTOM.a, MODEL_MATRIX[3].xz);
+	float q = g.w * quadros;
 	ivec4 b = ivec4(CUSTOM0 * 255.0 + 0.5);
-	int base = int(anim * quadros);
+	int base = int((g.z > 0.5 ? g.x : g.y) * quadros);
+#ifdef SUAVE
+	base = int(g.x * quadros);
+#endif
+#ifdef FONE
+	acesa = g.x == 11.0 ? 1.0 : 0.0;
+#endif
 	int f = int(q);
 	mat4 m = junta(b, CUSTOM1, base + f);
 #ifdef SUAVE
 	float k = q - float(f);
 	mat4 m2 = junta(b, CUSTOM1, base + (f + 1) % int(quadros));
 	m = m * (1.0 - k) + m2 * k;
+	if (g.z < 0.995) { // trocando de gesto
+		m = junta(b, CUSTOM1, int(g.y * quadros) + f) * (1.0 - g.z) + m * g.z;
+	}
 #endif
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(mat3(m) * NORMAL);

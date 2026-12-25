@@ -15,7 +15,8 @@ const TAPA := {
 }
 const AMARELO := [0.86, 0.55, 0.05]
 const CICLO := 21.0 ## segundos de um semáforo completo
-const VAGAO := 11.7
+const VAGAO := 11.7       ## de um vagão ao seguinte
+const MEIO_VAGAO := 5.68  ## do centro à ponta, onde o bico encosta
 
 var mundo: Mundo
 var d: Dictionary
@@ -31,6 +32,8 @@ var _rotas: Array[Dictionary] = []
 var _carros: Array[Dictionary] = []
 var _blocos: Array[AnimatableBody3D] = []
 var _trem: Array[Dictionary] = []
+var _sanfonas: Array[MeshInstance3D] = []
+var _alto_trem := 0.0
 var _linha: PackedVector3Array
 var _linha_s: PackedFloat32Array
 var _trem_s := 0.0
@@ -361,6 +364,7 @@ func _transito() -> void:
 			for ma: Mesh in [p.malha]:
 				var m := MeshInstance3D.new()
 				m.mesh = ma
+				m.rotation.y = PI # a peça tem a frente em +Z; quem anda aponta para -Z
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				m.visibility_range_end = 150.0
 				var c: Array = AMARELO if tipo == "neon_taxi" else d.cores[r.randi() % d.cores.size()]
@@ -434,37 +438,66 @@ func _monotrilho() -> void:
 			melhor = e
 			_estacao = k
 	_trem_s = _estacao - 60.0
-	for i in 4:
-		var nome := "neon_frente_trem" if i in [0, 3] else "neon_trem"
-		var p := mundo.peca(nome)
+	for i in 3:
 		var b := AnimatableBody3D.new()
 		b.sync_to_physics = false
 		b.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
-		for ma: Mesh in [p.malha, p.detalhe]:
-			if ma == null:
-				continue
-			var m := MeshInstance3D.new()
-			m.mesh = ma
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			b.add_child(m)
-		if p.forma:
-			var c := CollisionShape3D.new()
-			c.shape = p.forma
-			b.add_child(c)
+		_veste(b, "neon_trem", Transform3D.IDENTITY)
+		# o bico é preso na ponta do vagão, sem vão; ele olha para -X da peça
+		if i == 0:
+			_veste(b, "neon_frente_trem", Transform3D(Basis(Vector3.UP, PI), Vector3(MEIO_VAGAO, 0, 0)))
+		elif i == 2:
+			_veste(b, "neon_frente_trem", Transform3D(Basis(), Vector3(-MEIO_VAGAO, 0, 0)))
 		add_child(b)
 		_trem.append({no = b, i = i})
+	# sanfona: um tambor escuro na junção fecha o vão também nas curvas
+	var cil := CylinderMesh.new()
+	cil.top_radius = 1.16
+	cil.bottom_radius = 1.16
+	cil.height = 2.7
+	cil.radial_segments = 18
+	cil.rings = 1
+	cil.material = Materiais.pega("plastico_escuro")
+	for i in 2:
+		var m := MeshInstance3D.new()
+		m.mesh = cil
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+		add_child(m)
+		_sanfonas.append(m)
+	var cx: AABB = mundo.peca("neon_trem").malha.get_aabb()
+	_alto_trem = cx.end.y - 1.52
 	_poe_trem(ro)
+
+
+func _veste(b: Node3D, nome: String, t: Transform3D) -> void:
+	var p := mundo.peca(nome)
+	for ma: Mesh in [p.malha, p.detalhe]:
+		if ma == null:
+			continue
+		var m := MeshInstance3D.new()
+		m.mesh = ma
+		m.transform = t
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b.add_child(m)
+	if p.forma:
+		var c := CollisionShape3D.new()
+		c.shape = p.forma
+		c.transform = t
+		b.add_child(c)
 
 
 func _poe_trem(ro: Dictionary) -> void:
 	for t in _trem:
-		var s: float = _trem_s - (t.i - 1.5) * VAGAO
+		var s: float = _trem_s - (t.i - 1.0) * VAGAO
 		var a := _em(ro, s + 3.6).origin
 		var b := _em(ro, s - 3.6).origin
-		var dir := (a - b).normalized()
-		# o nariz da ponta olha para -X da peça
-		var x := -dir if t.i == 0 else dir
+		var x := (a - b).normalized()
 		t.no.transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), (a + b) * 0.5)
+	for i in 2:
+		var a: Vector3 = _trem[i].no.transform * Vector3(-MEIO_VAGAO, _alto_trem, 0)
+		var b: Vector3 = _trem[i + 1].no.transform * Vector3(MEIO_VAGAO, _alto_trem, 0)
+		_sanfonas[i].position = (a + b) * 0.5
 
 
 func _anda_trem(dt: float) -> void:
@@ -499,7 +532,7 @@ func atualiza(cam: Vector3, dt: float) -> void:
 		return
 	_tempo += dt
 	_gente.atualiza(cam)
-	_andantes.atualiza(cam, dt, Festival.BPM / 240.0)
+	_andantes.atualiza(cam, dt, Festival.volta)
 
 
 ## Peças móveis andam no passo da física, para o choque com o drone ser justo.

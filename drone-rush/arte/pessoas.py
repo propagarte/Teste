@@ -451,6 +451,21 @@ def neutraliza(img, mascara, alvo):
 
 # ------------------------------------------------------------------ montagem
 
+def esqueleto(corpo, leva):
+    """leva: das medidas do MakeHuman para metros, com o chão em zero."""
+    jt = {n: leva(corpo.junta(corpo.ossos[a[0]]["head"])) for n, a in zip(E.NOMES, E.ABSORVE)}
+    ponta = leva(corpo.junta("toe2-1.L____head"))
+    linhas = {}
+    for l in "LR":  # a dobra dos dedos gira em torno da linha dos nós, não de um ponto só
+        for f, k in (("A", 1), ("B", 2)):
+            q = [leva(corpo.junta(f"finger{d}-{k}.{l}____head")) for d in (2, 3, 4, 5)]
+            jt[f"dedos{f}_{l}"] = np.mean(q, 0)
+            linhas[f + l] = q[3] - q[0]
+    esq = E.Esqueleto(jt, ponta[2] - jt["pe_L"][2] + .03)
+    esq.linhas = linhas
+    return esq
+
+
 def monta(nome, c, pasta, musico=False):
     from PIL import Image
     import bpy
@@ -614,16 +629,7 @@ def monta(nome, c, pasta, musico=False):
     ni = Image.fromarray((np.clip(fn, 0, 1) * 255 + .5).astype("uint8"))
     (ni if musico else ni.resize((1024, 1024), Image.LANCZOS)).save(f"{pasta}/pessoa_{nome}_normal.webp", quality=88, method=5)
     # esqueleto
-    jt = {n: leva(corpo.junta(corpo.ossos[a[0]]["head"])) for n, a in zip(E.NOMES, E.ABSORVE)}
-    ponta = leva(corpo.junta("toe2-1.L____head"))
-    linhas = {}
-    for l in "LR":  # a dobra dos dedos gira em torno da linha dos nós, não de um ponto só
-        for f, k in (("A", 1), ("B", 2)):
-            q = [leva(corpo.junta(f"finger{d}-{k}.{l}____head")) for d in (2, 3, 4, 5)]
-            jt[f"dedos{f}_{l}"] = np.mean(q, 0)
-            linhas[f + l] = q[3] - q[0]
-    esq = E.Esqueleto(jt, ponta[2] - jt["pe_L"][2] + .03)
-    esq.linhas = linhas
+    esq = esqueleto(corpo, leva)
     extra = {}
     if musico:
         import banda
