@@ -72,7 +72,7 @@ class Tomada:
         p = np.stack([(x - k.w / 2) / k.f * z, -(y - k.h / 2) / k.f * z, -z, np.ones_like(z)])[:, m]; w = k.cam @ p; r = []
         for d in (-.5, .5):
             cam, lente, _ = est(t + d * obt / F); q = np.linalg.inv(cam) @ w; f = lente / 36 * R.LADO; v = -q[2] > .1; r.append(np.where(v, np.stack([q[0], q[1]]) * f / np.maximum(-q[2], .1), np.nan))
-        d = np.hypot(*(r[1] - r[0])); d = np.nanpercentile(d, s.P.get('pct', 85)) if np.isfinite(d).any() else 0; return int(np.clip(math.ceil(d / s.P.get('finura', 7)), 5, s.P.get('sub_max', 16)))
+        d = np.hypot(*(r[1] - r[0])); d = np.nanpercentile(d, s.P.get('pct', 93)) if np.isfinite(d).any() else 0; return int(np.clip(math.ceil(d / s.P.get('finura', 7)), 5, s.P.get('sub_max', 28)))
 
     def quadro(s, n, sub=0):
         t = n / F; i = min(bisect.bisect_right(s.qs, n), len(s.qs) - 1) - 1; a, b = s.chave(i), s.chave(i + 1)
