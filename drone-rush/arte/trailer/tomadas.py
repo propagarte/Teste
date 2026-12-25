@@ -152,7 +152,7 @@ def anima_vale(t, T):
     T["drone"].pos(C.atitude(p, 90 + 12 * math.sin(t * .7), -12, 9 * math.sin(t * 1.4)), t, 5200)
 
 
-T["vale"] = dict(dur=132, passo=6, monta=monta_vale, cam=cam_vale, anima=anima_vale)
+T["vale"] = dict(dur=132, lista=list(range(12, 133, 6)), inicio=12, monta=monta_vale, cam=cam_vale, anima=anima_vale)
 
 
 # ------------------------------------------------------------------ DISTRITO NEON: a avenida molhada

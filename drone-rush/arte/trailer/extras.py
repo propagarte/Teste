@@ -23,7 +23,7 @@ def _ruido3(n, semente):
 def _fumaca(semente, luz=(-.80, .42, .42)):
     """Bolha de fumaça com sombra própria: densidade 3D atravessada pela luz. Eixos: z da imagem para a câmera, y para cima, x à direita."""
     n = 72; g = np.linspace(-1, 1, n); z, y, x = np.meshgrid(g, g, g, indexing="ij"); r = np.sqrt(x * x + y * y + z * z)
-    d = np.clip(1.02 - r + .27 * _ruido3(n, semente) - .30, 0, .5) * 13
+    d = np.clip(1.02 - r + .27 * _ruido3(n, semente) - .30, 0, .5) * 13 * np.clip((.97 - r) / .24, 0, 1) ** 1.5  # some antes da borda da imagem
     az = math.degrees(math.atan2(luz[0], luz[2])); el = math.degrees(math.asin(luz[1]))
     q = rotate(d, az, (2, 0), reshape=False, order=1); q = rotate(q, -el, (1, 0), reshape=False, order=1)  # luz passa a vir de +z
     s = np.cumsum(q[::-1], 0)[::-1] * 2 / n; tr = np.exp(-1.5 * s) + .22 * np.exp(-.25 * s)
@@ -39,7 +39,7 @@ def _fumaca(semente, luz=(-.80, .42, .42)):
 def banco():
     global _banco
     if _banco is None:
-        arq = f"{R.DADOS}/particulas2.npy"
+        arq = f"{R.DADOS}/particulas3.npy"
         if os.path.exists(arq):
             _banco = np.ascontiguousarray(np.load(arq))
         else:

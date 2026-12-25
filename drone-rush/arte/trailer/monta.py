@@ -105,7 +105,7 @@ def main():
         canos[k] = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray" if cinza else "rgb48le", "-s", f"{w}x{a}", "-r", str(F), "-i", "-", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "12" if cinza else "8", "-pix_fmt", "yuv420p" if cinza else "yuv444p10le", f"{sai}/{nome}_{k}.tmp.mkv"], stdin=subprocess.PIPE)
     t0 = time.time(); vaos = []
     for n in range(T.T["dur"]):
-        o, fr, f = T.quadro(n); vaos.append((f, n)); m = (fr * 255).astype("u1")
+        o, fr, f = T.quadro(n + T.T.get("inicio", 0)); vaos.append((f, n)); m = (fr * 255).astype("u1")
         for k, x in zip(("h", "v", "hm", "vm"), R.recorta(o) + R.recorta(m)):
             canos[k].stdin.write(np.ascontiguousarray(x).tobytes())
         if n % 24 == 0:
