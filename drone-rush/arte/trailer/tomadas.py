@@ -321,7 +321,7 @@ def anima_festival(t, T):
     T["drone"].pos(C.atitude(p, 10 - 8 * math.sin(t), -13, 9 * math.sin(t * 1.5)), t)
 
 
-T["festival"] = dict(dur=132, passo=6, monta=monta_festival, cam=cam_festival, anima=anima_festival, noite=True, arvore_luz=True, amostras=14)
+T["festival"] = dict(dur=132, lista=sorted(set(range(0, 121, 6)) | set(range(9, 88, 6))), monta=monta_festival, cam=cam_festival, anima=anima_festival, noite=True, arvore_luz=True, amostras=14)
 
 
 # ------------------------------------------------------------------ PONTE: por baixo do arco, contra o sol
