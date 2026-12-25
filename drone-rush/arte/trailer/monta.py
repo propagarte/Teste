@@ -1,6 +1,7 @@
 """Gera os quadros finais de uma tomada a partir dos quadros-chave.
   python monta.py TOMADA                    vídeo-base horizontal e vertical + profundidade
   python monta.py TOMADA quadro N SAIDA.png  um quadro só
+  python monta.py TOMADA remenda A B         refaz só os quadros A..B do vídeo-base que já existe
 """
 import bisect, json, math, os, subprocess, sys, time
 from types import SimpleNamespace as NS
@@ -103,8 +104,16 @@ def main():
     sai = f"{R.DADOS}/base" + ("_previa" if tomada.PREVIA else ""); os.makedirs(sai, exist_ok=True); L = R.LADO; h = L * 1080 // 1920; canos = {}
     for k, w, a, cinza in (("h", L, h, 0), ("v", h, L, 0), ("hm", L, h, 1), ("vm", h, L, 1)):
         canos[k] = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray" if cinza else "rgb48le", "-s", f"{w}x{a}", "-r", str(F), "-i", "-", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "12" if cinza else "8", "-pix_fmt", "yuv420p" if cinza else "yuv444p10le", f"{sai}/{nome}_{k}.tmp.mkv"], stdin=subprocess.PIPE)
-    t0 = time.time(); vaos = []
+    t0 = time.time(); vaos = []; faixa = range(T.T["dur"]); velho = {}
+    if len(sys.argv) > 2 and sys.argv[2] == "remenda":
+        faixa = range(int(sys.argv[3]), int(sys.argv[4]) + 1); velho = {k: subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", f"{sai}/{nome}_{k}.mkv", "-f", "rawvideo", "-pix_fmt", "gray" if len(k) > 1 else "rgb48le", "-"], stdout=subprocess.PIPE) for k in canos}
     for n in range(T.T["dur"]):
+        if velho:
+            antigo = {k: velho[k].stdout.read(((L * h) if len(k) > 1 else (L * h * 6))) for k in canos}
+            if n not in faixa:
+                for k in canos:
+                    canos[k].stdin.write(antigo[k])
+                continue
         o, fr, f = T.quadro(n + T.T.get("inicio", 0)); vaos.append((f, n)); m = (fr * 255).astype("u1")
         for k, x in zip(("h", "v", "hm", "vm"), R.recorta(o) + R.recorta(m)):
             canos[k].stdin.write(np.ascontiguousarray(x).tobytes())

@@ -406,7 +406,7 @@ def anima_corrida(t, T):
         T["ds"][i].pos(C.atitude(P(p[0] + dx * k, p[1] + dy, p[2]), ang, -22, 20 * math.sin(t * 2.1 + r)), t)
 
 
-T["corrida"] = dict(dur=96, passo=5, monta=monta_corrida, cam=cam_corrida, anima=anima_corrida)
+T["corrida"] = dict(dur=96, lista=sorted(set(range(0, 96, 5)) | {52, 54, 56, 57, 58, 96}), monta=monta_corrida, cam=cam_corrida, anima=anima_corrida)
 
 
 # ------------------------------------------------------------------ MOEDAS: a praça da igreja
