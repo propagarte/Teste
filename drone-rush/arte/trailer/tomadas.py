@@ -235,10 +235,10 @@ def cam_estudio(t, T):
     y = i * 1.15 + .16 * (min(d, 1.4) - .45)
     if d < w and i > 0:  # chegada
         a = (i - 1) * 1.15 + .16 * (q - i + 1 - .45); k = (d + w) / (2 * w); k = k * k * (3 - 2 * k); y = a + (y - a) * k
-    return dict(de=Vector((.88, y - .11, .47)) + treme(t, .004), para=(0, y + .12, .335), lente=33)
+    return dict(de=Vector((.95, y - .16, .48)) + treme(t, .004), para=(0, y - .01, .325), lente=33)
 
 
-T["estudio"] = dict(dur=132, lista=sorted({0, 5, 12} | {24 * i + d for i in range(1, 5) for d in (-4, -2, 0, 2, 5, 12)} | {108, 118, 132}), monta=monta_estudio, cam=cam_estudio, anima=anima_estudio, noite=True, amostras=24)
+T["estudio"] = dict(dur=132, lista=sorted({0, 3} | {24 * i + d for i in range(1, 5) for d in (-4, -2, 0, 2)} | {24 * i + d for i in range(5) for d in (5, 8, 11, 14, 17)} | set(range(116, 132, 3)) | {132}), monta=monta_estudio, cam=cam_estudio, anima=anima_estudio, noite=True, amostras=24)
 
 
 def monta_abertura(T):
