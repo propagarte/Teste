@@ -35,7 +35,7 @@ if [ -n "${TELA:-}" ]; then
 else
 	"$godot" --headless --path "$aqui/jogo" --export-release Android "$apk"
 fi
-# o Godot não declara para que serve cada permissão: ajusta o manifesto, alinha e assina de novo
+# o Godot não declara para que serve cada permissão nem comprime as texturas: ajusta as duas coisas, alinha e assina de novo
 python3 "$aqui/ferramentas/manifesto.py" "$apk" "$apk.solto"
 zipalign -p -f 4 "$apk.solto" "$apk"
 apksigner sign --ks "$chave" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey "$apk"

@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Ajusta as permissões do APK exportado, que o Godot só sabe listar pelo nome.
+"""Ajusta as permissões do APK exportado, que o Godot só sabe listar pelo nome, e comprime as texturas dentro dele.
 
 Aparelhos por perto (Android 13 ou mais novo): declara que não serve para descobrir onde a pessoa está ("neverForLocation");
 sem isso o Android exigiria também a localização para o Wi-Fi Direct.
 Localização: só existe para o Android 12 ou mais antigo, onde o Wi-Fi Direct ainda depende dela.
+
+Texturas: o Godot guarda as .ctex sem compressão, para abrir mais rápido. Comprimidas, o APK cai cerca de um terço, e o motor as lê do mesmo jeito
+que já lê os outros arquivos comprimidos do pacote.
 
 Uso: manifesto.py entrada.apk saida.apk   (a saída precisa ser alinhada e assinada de novo)
 """
 import struct
 import sys
 import zipfile
+import zlib
 
 MAX_SDK, FLAGS = 0x01010271, 0x01010644
 NOVOS = {
@@ -101,11 +105,13 @@ def ajusta(x):
                         espaco = struct.unpack_from("<I", b, o)[0]
             if textos[struct.unpack_from("<I", b, 20)[0]] == "uses-permission" and dono in NOVOS:
                 nome, classe, valor = NOVOS[dono]
-                assert n == 1, "permissão já tem outros atributos"
+                feitos.append(dono)
+                if n > 1:
+                    assert ids.index(nome) == struct.unpack_from("<I", b, 16 + ini + 24)[0], "permissão com atributo inesperado"
+                    continue  # já ajustada
                 b += struct.pack("<IIIHBBI", espaco, ids.index(nome), NADA, 8, 0, classe, valor)  # depois do nome: a ordem é pelo número
                 struct.pack_into("<H", b, 28, n + 1)
                 struct.pack_into("<I", b, 4, len(b))
-                feitos.append(dono)
         elif tipo == 0x0104:
             ref(b, 16)
             if b[23] == 3:
@@ -126,6 +132,8 @@ if __name__ == "__main__":
                 d = ajusta(d)
             n = zipfile.ZipInfo(i.filename, i.date_time)
             n.compress_type = i.compress_type
+            if i.filename.endswith(".ctex") and len(zlib.compress(d, 6)) < 0.9 * len(d):
+                n.compress_type = zipfile.ZIP_DEFLATED
             n.external_attr = i.external_attr
             z.writestr(n, d)
     print("permissões ajustadas: %s" % ", ".join(k.rsplit(".", 1)[-1] for k in NOVOS))
