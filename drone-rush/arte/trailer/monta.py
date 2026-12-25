@@ -103,7 +103,7 @@ def main():
         t0 = time.time(); o, fr, f = T.quadro(int(sys.argv[3])); Image.fromarray((o >> 8).astype("u1")).save(sys.argv[4]); Image.fromarray((fr * 255).astype("u1")).save(sys.argv[4][:-4] + "_m.png"); print("%.1f s, buracos %d" % (time.time() - t0, f)); return
     sai = f"{R.DADOS}/base" + ("_previa" if tomada.PREVIA else ""); os.makedirs(sai, exist_ok=True); L = R.LADO; h = L * 1080 // 1920; canos = {}
     for k, w, a, cinza in (("h", L, h, 0), ("v", h, L, 0), ("hm", L, h, 1), ("vm", h, L, 1)):
-        canos[k] = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray" if cinza else "rgb48le", "-s", f"{w}x{a}", "-r", str(F), "-i", "-", "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "12" if cinza else "8", "-pix_fmt", "yuv420p" if cinza else "yuv444p10le", f"{sai}/{nome}_{k}.tmp.mkv"], stdin=subprocess.PIPE)
+        canos[k] = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray" if cinza else "rgb48le", "-s", f"{w}x{a}", "-r", str(F), "-i", "-", "-c:v", "libx264", "-threads", "1", "-preset", "veryfast", "-rc-lookahead", "4", "-bf", "0", "-refs", "1", "-crf", "12" if cinza else "8", "-pix_fmt", "yuv420p" if cinza else "yuv444p10le", f"{sai}/{nome}_{k}.tmp.mkv"], stdin=subprocess.PIPE)
     t0 = time.time(); vaos = []; faixa = range(T.T["dur"]); velho = {}
     if len(sys.argv) > 2 and sys.argv[2] == "remenda":
         faixa = range(int(sys.argv[3]), int(sys.argv[4]) + 1); velho = {k: subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", f"{sai}/{nome}_{k}.mkv", "-f", "rawvideo", "-pix_fmt", "gray" if len(k) > 1 else "rgb48le", "-"], stdout=subprocess.PIPE) for k in canos}
