@@ -1,7 +1,7 @@
 """Dos quadros-chave aos quadros finais: movimento, obturador, foco, névoa, brilho e revelação."""
 import ctypes, json, math, os, sys
 import numpy as np
-from scipy.ndimage import binary_dilation, gaussian_filter, zoom, distance_transform_edt
+from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter, minimum_filter, zoom
 
 DADOS = os.environ.get("TRAILER_DADOS", os.path.expanduser("~/.cache/drone-rush-trailer"))
 Q = ctypes.CDLL(f"{DADOS}/quadro.so")
@@ -26,14 +26,27 @@ def faixas(lado, cruz=True):
     return a, b
 
 
+def vaza(c, z, forte=2.5, n=7):
+    """A luz de uma lâmpada vaza uns 3 pontos para o fundo ao lado; quando o fundo anda, o vazamento viraria um risco. Troca pelo fundo limpo mais próximo."""
+    b = c.max(-1) > forte
+    if not b.any():
+        return
+    p = minimum_filter(np.where(b, z, 1e9).astype("f4"), n); m = z > p * 1.06
+    if m.any():
+        j = distance_transform_edt(m | b, return_distances=False, return_indices=True); y, x = np.where(m); c[y, x] = c[j[0][y, x], j[1][y, x]]
+
+
 class Chave:
-    def __init__(s, arq, P):
+    def __init__(s, arq, P, antes=None):
         d = np.load(arq); s.m = json.loads(str(d["meta"])); s.t = s.m["t"]
         s.cor = np.ascontiguousarray(d["cor"].astype("f4")); s.z = np.ascontiguousarray(np.maximum(d["z"], .02)); s.id = np.ascontiguousarray(d["id"])
         s.id[binary_dilation(s.id == 255, iterations=2)] = 255  # a beirada do anteparo dos cantos vem escurecida
         s.h, s.w = s.z.shape
-        s.q = np.empty(s.z.shape, "u1"); s.conf = np.empty(s.z.shape, "f4"); Q.bordas(s.z, s.id, s.w, s.h, s.q, s.conf)
         s.cam = np.array(s.m["cam"]); s.f = s.m["lente"] / 36 * s.w
+        if antes:
+            antes(s)
+        vaza(s.cor, s.z)
+        s.q = np.empty(s.z.shape, "u1"); s.conf = np.empty(s.z.shape, "f4"); Q.bordas(s.z, s.id, s.w, s.h, s.q, s.conf)
         Q.limpa(s.cor, s.z, s.conf, s.w, s.h)
         s.objs = {int(k): np.array(v) for k, v in s.m["objs"].items()}
         n = P.get("nevoa")
@@ -86,8 +99,12 @@ def quadro(ka, kb, t, estado, lado=LADO, sub=6, obt=.5, fundo=None, reserva=()):
             b = leva(kb, cam, f, objs, lado, xa, xb); kb_ = kb
             s = min(max((tt - ka.t) / max(kb.t - ka.t, 1e-6), 0), 1); s = s * s * (3 - 2 * s)
         Q.junta(ka.cor, kb_.cor, ka.z, kb_.z, ka.conf, kb_.conf, ka.w, ka.h, *a, *b, s, lado, lado, xa, xb, ac, zs, 1.0)
-        if i == sub // 2:
+        if zm is None:
             zm = zs.copy()
+        elif i <= sub // 2:  # profundidade do meio da exposição; onde ele não viu nada, vale a do instante visto mais perto
+            np.copyto(zm, zs, where=zs > 0)
+        else:
+            np.copyto(zm, zs, where=(zm <= 0) & (zs > 0))
         if fundo:
             np.add(fundo[0], (zs > 0) & (zs < fundo[1]), out=fundo[0])
     falta = ac[..., 3] <= 0; dentro = np.zeros_like(falta); c0 = xa[0]; dentro[:, c0:lado - c0] = True; dentro[c0:lado - c0] = True; falta &= dentro

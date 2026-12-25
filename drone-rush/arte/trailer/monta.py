@@ -6,7 +6,7 @@ import bisect, json, math, os, subprocess, sys, time
 from types import SimpleNamespace as NS
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import tomadas, tomada, revela as R, extras
+import tomadas, tomada, revela as R, extras, helices
 from tomadas_pos import POS
 
 F = 24
@@ -61,7 +61,7 @@ class Tomada:
         if i not in s.ks:
             for j in [j for j in s.ks if abs(j - i) > 2]:
                 del s.ks[j]
-            k = R.Chave(f"{tomada.SAI}/{s.nome}/{i:03d}.npz", s.P); k.objs = s.est(k.t)[2]; s.ks[i] = k
+            k = R.Chave(f"{tomada.SAI}/{s.nome}/{i:03d}.npz", s.P, lambda k: helices.tira(k, s.nome, s.est(k.t)[2])); k.objs = s.est(k.t)[2]; s.ks[i] = k
         return s.ks[i]
 
     def passos_do_obturador(s, k, est, t, obt):
@@ -90,7 +90,7 @@ class Tomada:
         lim = [0] + [c / F for c in s.T.get("corte", [])] + [1e9]; j = bisect.bisect_right(lim, t + 1e-6) - 1
         reserva = [s.chave(j_) for j_ in (i - 1, i + 2) if 0 <= j_ < len(s.qs) and lim[j] - 1e-6 <= s.qs[j_] / F < lim[j + 1] - 1e-6]
         cor, z, f = R.quadro(a, b, t, est, sub=sub, obt=obt, fundo=(fr, D), reserva=reserva); fr /= sub
-        cam, lente, _ = est(t); extras.poe(s.nome, t, cor, z, cam, lente / 36 * R.LADO, s.P, (fr, D))
+        cam, lente, _ = est(t); helices.poe(s.nome, t, est, obt, cor, z, fr); extras.poe(s.nome, t, cor, z, cam, lente / 36 * R.LADO, s.P, (fr, D))
         P = {k: v(t) if callable(v) else v for k, v in s.P.items()}  # exposição pode variar no tempo, como a íris da câmera
         return R.acaba(cor, z, P, n), np.clip(fr, 0, 1), f
 
